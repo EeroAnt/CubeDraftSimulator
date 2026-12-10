@@ -17,7 +17,8 @@ export function checkDraftStatus(draft) {
         console.log(`Draft ${draft.token} ended successfully`);
         draft.state = 'deckbuilding';
         broadcastDraftStatus(draft, "Post Draft");
-        clearInterval(intervalIDs[draft.token]);
+        // Keep the draft interval running: its DraftState broadcasts keep the
+        // WebSocket from going idle while players build their decks.
       }
     } else {
       dealPacks(draft);

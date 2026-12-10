@@ -357,7 +357,7 @@ Called every 5 seconds while in the lobby and every 500ms during an active draft
 |-----------|--------|
 | Drafting + can run + round not complete | Deal packs from queues to hands |
 | Drafting + can run + round complete | Advance to next round |
-| Drafting + can run + all rounds complete | Set state to `deckbuilding`, broadcast "Post Draft", clear interval |
+| Drafting + can run + all rounds complete | Set state to `deckbuilding`, broadcast "Post Draft". The interval keeps running so `DraftState` broadcasts (at least every 10 s) keep idle deckbuilding connections alive; it is cleared by the "no humans" row below once everyone has left, and `rejoinDraft` restarts it when a player comes back |
 | Drafting + no human players + NPC-only not allowed | Mark as `disconnected`, clear intervals |
 | State is `done` | Clear intervals, broadcast "End Draft" (nothing in the code sets `done` at the moment) |
 | Setup Complete + no humans | Delete lobby |
