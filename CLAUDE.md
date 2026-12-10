@@ -29,11 +29,13 @@ More detail: `Documentation/TechnicalOverview.md`, `Documentation/Backend.md`, `
 - Agent sandboxes are Linux; run tools directly there:
   - Frontend: `cd Simulator && npm ci && npm run lint && npm run build`
   - Server: `cd Server && npm ci && npm test` *(no test runner yet; adding one is planned)*
-  - Flask: `cd Flask_server && pip install -r requirements.txt && python -m pytest Tests` *(current tests need a live DB and are stale; see below)*
+  - Flask: `cd Flask_server && pip install -r requirements.txt && python -m pytest Tests` *(needs a throwaway Postgres; see below)*
 
 ## Testing status
 
-- `Flask_server/Tests/` tests call `generate_pools(specs)`, but the function is now `generate_pools(specs, cur, conn)`, and they require a live PostgreSQL. Treat them as broken until fixed.
+- `Flask_server/Tests/` are integration tests against a throwaway PostgreSQL. `Tests/conftest.py` creates a fresh `cubedraft_test_*` database, loads the repo's `schema.sql` and a small made-up cube (`Tests/support/seed.py`, never production data), and drops it afterwards. Connection comes from `TEST_DB_HOST`/`TEST_DB_PORT`/`TEST_DB_USER`/`TEST_DB_PASSWORD` (default `127.0.0.1:55432`, `postgres`/`postgres`); non-local hosts are refused unless `TEST_DB_ALLOW_REMOTE=1`. Without a reachable server the tests are skipped.
+  - Windows: `.\run_flask_tests.ps1` starts a Postgres container in Docker, runs the tests, and removes it.
+  - Linux sandbox: start a local Postgres on port 55432 (e.g. `initdb` + `pg_ctl` from `/usr/lib/postgresql/*/bin`, or `docker run -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=postgres postgres:18-alpine`), then run pytest.
 - `Server/` and `Simulator/` have no tests.
 - Preferred direction: Vitest for both Node and React code; pure logic first (`Server/service/Utils.js`, `DraftFunctions.js`, `DraftSetup.js`), then multi-client WebSocket integration tests with mocked Flask and AI calls.
 - `Server/index.js` starts the server on import. Integration tests will need it refactored to export a start function. Keep that refactor small and behaviour-preserving.
