@@ -206,10 +206,19 @@ export const useGameState = () => {
           }
         } else if (decryptedMessage.type === "Picked Cards") {
           handlePickedCards(decryptedMessage)
+        } else if (decryptedMessage.type === "End Draft") {
+
+          setMode("DeckBuilder")
+
         } else if (decryptedMessage.type === "Post Draft") {
 
           setMode("Post Draft")
 
+        }
+        break;
+      case "DeckBuilder":
+        if (decryptedMessage.type === "Picked Cards") {
+          handlePickedCards(decryptedMessage)
         }
         break;
       case "Post Draft":

@@ -29,7 +29,7 @@ export const pickCardWithLLM = async (pickData) => {
   return data
 };
 
-export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule, signal) => {
+export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule) => {
   const max_loop = 5;
   let call_number = 0;
   let response;
@@ -42,7 +42,6 @@ export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule, signal) => 
 
   while (call_number < max_loop) {
     call_number++;
-    signal?.throwIfAborted();
     
     const state = getNPCState(npcUUID);
     const analysisData = parseAnalysisDataFromSeat(seat, state.latestReasoning, partnerRule);
@@ -78,7 +77,7 @@ export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule, signal) => 
       )
     }
 
-    response = await callLLM(input, "analyze", 5, signal);
+    response = await callLLM(input, "analyze");
     
     if (response.analysis_ready || state.hasCardsToPickFrom) break;
     

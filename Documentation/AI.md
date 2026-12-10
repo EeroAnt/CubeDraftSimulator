@@ -41,7 +41,7 @@ Handles NPC creation, removal, and the main processing loop.
 **Key Functions:**
 
 - `addNPC(draft)` — Assigns a random name from a predefined pool of 8, uses `name + draft token` as its UUID, and starts the 200ms processing interval.
-- `removeNPC(draft)` — Removes the first NPC in the player list, clears its interval, aborts any pool analysis in progress (`state.currentAnalysis`, an `AbortController` whose signal is passed down to the LLM calls) and removes its state.
+- `removeNPC(draft)` — Removes the first NPC in the player list, clears its interval and removes its state. It's only used in the lobby, before the draft starts, so there's no LLM call in progress to cancel.
 - `replaceSeatWithNPC(draft, seat)` — When a human disconnects mid-draft in a draft created with `allow_npc_only`, a new NPC takes over their seat and keeps drafting.
 - `processNPC(npcUUID, draft)` — Main tick function that routes to picking, analysis, or write-up generation based on draft state.
 

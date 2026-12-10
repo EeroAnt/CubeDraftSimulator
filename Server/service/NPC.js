@@ -65,10 +65,6 @@ export const removeNPC = (draft) => {
   broadcastUserlist(draft);
   clearInterval(intervalIDs[npc.uuid]);
   delete intervalIDs[npc.uuid];
-  const state = npcStates.get(npc.uuid);
-  if (state?.currentAnalysis) {
-    state.currentAnalysis.abort();
-  }
   npcStates.delete(npc.uuid);
   console.log(`Removed NPC: ${npc.username}`);
 };
@@ -118,10 +114,9 @@ const processNPC = async (npcUUID, draft) => {
     if (state.analysisComplete || seat.queue.length > 0) return;
     
     state.isAnalyzing = true;
-    state.currentAnalysis = new AbortController();
     try {
       console.log(`${npcUUID} is analysing its pool.`);
-      const context = await analyzePoolWithLLM(seat, npcUUID, draft.partner_rules, state.currentAnalysis.signal);
+      const context = await analyzePoolWithLLM(seat, npcUUID, draft.partner_rules);
       if (context?.summary) {
         seat.analysis_summary = context.summary;
       }
@@ -132,7 +127,6 @@ const processNPC = async (npcUUID, draft) => {
     } finally {
       console.log(`${npcUUID} has finished analyzing.`);
       state.isAnalyzing = false;
-      state.currentAnalysis = null;
     }
   }
 };

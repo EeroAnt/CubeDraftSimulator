@@ -174,7 +174,7 @@ Pushes state updates to connected players.
 |----------|---------|------------|---------|
 | `broadcastUserlist` | Player joins/leaves | All connected players in draft | `type: "Playerlist"`, UUID → username map, `hasNPC` flag |
 | `broadcastLobbies` | 2-second interval | Users browsing lobbies | `type: "Drafts"`: token, player count and max players of every draft in `Setup Complete` (other drafts appear as `null`) |
-| `broadcastDraftStatus` | State transitions | All human players in draft | Status type (`"Start Draft"`, `"Post Draft"`) |
+| `broadcastDraftStatus` | State transitions | All human players in draft | Status type (`"Start Draft"`, `"Post Draft"`, `"End Draft"`) |
 | `broadcastDraftState` | 500ms interval during draft | All human players in draft | `type: "DraftState"`: player's state (see `extractDraftState`) and queues |
 
 **Deduplication & Throttling:**
@@ -359,6 +359,7 @@ Called every 5 seconds while in the lobby and every 500ms during an active draft
 | Drafting + can run + round complete | Advance to next round |
 | Drafting + can run + all rounds complete | Set state to `deckbuilding`, broadcast "Post Draft", clear interval |
 | Drafting + no human players + NPC-only not allowed | Mark as `disconnected`, clear intervals |
+| State is `done` | Clear intervals, broadcast "End Draft" (nothing in the code sets `done` at the moment) |
 | Setup Complete + no humans | Delete lobby |
 | Any other state with no humans | Clear intervals |
 

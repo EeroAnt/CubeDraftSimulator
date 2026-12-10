@@ -27,6 +27,11 @@ export function checkDraftStatus(draft) {
     draft.state = 'disconnected';
     console.log(`Draft ${draft.token} disconnected`);
     clearInterval(intervalIDs[draft.token]);
+  } else if (draft.state === 'done') {
+    clearNPCIntervals(draft);
+    console.log(`Draft ${draft.token} ended`);
+    clearInterval(intervalIDs[draft.token]);
+    broadcastDraftStatus(draft, "End Draft");
   } else if (nonNPCPlayers == 0 && draft.state === 'Setup Complete') {
     console.log(`Lobby ${draft.token} empty`);
     clearNPCIntervals(draft);
