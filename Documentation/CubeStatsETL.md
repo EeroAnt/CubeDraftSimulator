@@ -1,18 +1,18 @@
 # CubeStatsData ETL
 
 ## Purpose
-Extracts and transforms draft data from the local PostgreSQL database into a static JSON file (`data.json`) that powers the CubeStats web application. This enables lightweight, read-only statistics rendering in the browser with no live database connection.
+Extracts and transforms draft data from the PostgreSQL database into a static JSON file (`data.json`) that powers the CubeStats web application. This enables lightweight, read-only statistics rendering in the browser with no live database connection.
 
 ## Accessed by
-- Manually executed from the local machine (for now)
-- Consumes data from the same PostgreSQL instance used by the draft app
+- Manually executed from the local machine (for now), via `update_stats_data.ps1` in the repo root
+- Consumes data from the same PostgreSQL instance used by the draft app, connecting through `SharedDBConnection/database_connection.py` (credentials from a local `.env`)
 
 ## Output
 - `data.json`, structured for use by the CubeStats frontend
-- Currently hosted on GitHub Pages
+- Committed to this repository's `main` branch; the CubeStats backend fetches it from `raw.githubusercontent.com`
 
 ## Location
-Both the `data.json` and and the scripts are found in `CubeStats/CubeStatsData` directory.
+Both the `data.json` and the scripts are found in the `CubeStats/CubeStatsData` directory (entry point `main.py`, logic in `operations/`).
 
 ## Structure of `data.json`
 
@@ -43,7 +43,7 @@ Detailed card-level information used for filtering and display in the frontend.
 ### 3. `colors`
 Used by the frontend to build color filters, color identity breakdowns, and aggregate stats.
 
-- `picked_commander_color_ids`:  
+- `commander_color_ids`:  
   All color identities that have been present as commanders in drafts.
 - `picked_multicolor_color_ids`:  
   Multicolor identities that have appeared in drafts.
@@ -53,7 +53,7 @@ Used by the frontend to build color filters, color identity breakdowns, and aggr
   Color combinations of the cards that have not yet appeared in any draft. May change between updates.
 
 ## Update Process
-- The script is run manually from the local machine.
+- `update_stats_data.ps1` runs `main.py` and then commits and pushes `CubeStats/CubeStatsData/data.json`.
 - Reads from the `drafts`, `picked_packs`, `picked_commander_packs`, `cards`, and `commanders` tables.
 - Generates **temporary tables** to simplify querying:
   - `temp_picked_cards`:  
@@ -62,10 +62,11 @@ Used by the frontend to build color filters, color identity breakdowns, and aggr
     Similar unpacking logic for 5-card commander picks.
 - SQL queries group and aggregate data to compute pick averages and color identity distributions.
 - The results are structured into a nested dictionary and written to `data.json`.
-- This file is then pushed to GitHub Pages, where it is accessed by the CubeStats frontend.
+- Once pushed to `main`, the CubeStats backend serves the new file on its next request.
 
 ## Notes
 - Designed for static deployment — does not require live database access by the frontend.
-- SQL queries used in the ETL process are stored in a separate file in the repository for reference.
+- SQL queries used in the ETL process are stored in `operations/queries.py`.
+- `achievementsData.json` in the same folder is not produced by the ETL; it is edited by hand and pushed with `update_achievements.ps1`. See [CubeStatsWebApp.md](./CubeStatsWebApp.md).
 - The output format is tightly coupled with the CubeStats frontend; any structural changes should be made with care.
 - In the future, this ETL process may be automated via a scheduled script or CI workflow.

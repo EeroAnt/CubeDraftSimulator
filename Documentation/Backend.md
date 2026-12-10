@@ -5,7 +5,7 @@ Real-time WebSocket server that manages draft sessions, synchronizes state betwe
 
 ## Accessed by
 - React frontend via WebSocket connections
-- Flask API indirectly (backend initiates HTTP requests for draft setup)
+- The backend itself calls the Flask API over HTTP (draft setup and draft results); Flask never calls the backend
 - NPC system (AI drafters interact through the same state and pick mechanisms)
 
 ## Architecture Overview
@@ -34,6 +34,7 @@ Real-time WebSocket server that manages draft sessions, synchronizes state betwe
               createLobby    handlePick      setCommander
               joinLobby      passPackTo...   moveCards
               startDraft     dealPacks       removeCommander
+              addNPC/removeNPC               tagCards/removeTag
 ```
 
 ## Core Components
@@ -43,7 +44,8 @@ Real-time WebSocket server that manages draft sessions, synchronizes state betwe
 Initializes the HTTP server, WebSocket server, and global intervals.
 
 **Startup Sequence:**
-1. Creates HTTP server and WebSocket server on port 3001
+1. Loads `.env` with `dotenv` if the file exists
+2. Creates HTTP server and WebSocket server on port 3001 (bound to `0.0.0.0`)
 2. On each new connection:
    - Assigns a UUID to the connection
    - Initializes an empty message queue
@@ -51,6 +53,8 @@ Initializes the HTTP server, WebSocket server, and global intervals.
    - Creates a user object with empty username and token
 3. Registers `handleMessage` and `handleClose` event handlers
 4. Starts a 2-second interval for broadcasting lobby updates
+
+The server starts as a side effect of importing `index.js`; there is no exported start function yet.
 
 **Global Error Handling:**
 - Catches uncaught exceptions and unhandled promise rejections
@@ -69,11 +73,12 @@ All server state is stored in exported objects. No database persistence during a
 | `drafts` | Map of draft token → draft object |
 | `intervalIDs` | Map of UUID/token → interval references for cleanup |
 | `messageQueues` | Map of UUID → array of pending messages |
-| `last_acked_message` | Tracks last acknowledged message per connection |
+| `last_acked_message` | Ack token of the message currently in flight per connection (`null` when none) |
+| `last_updated_draftstate` | Declared but not used |
 | `retryCounts` / `retryTimers` | Retry state for unacknowledged messages |
 | `broadcastedQueues` / `draftStates` | Deduplication state for broadcasts |
 | `lastBroadcastTimestamps` | Throttling for periodic broadcasts |
-| `npcStates` | Map for NPC-specific state (used by AI module) |
+| `npcStates` | `Map` of NPC UUID → NPC state (used by `NPC.js` and the AI module) |
 | `clientIndex` | Round-robin index for LLM client rotation |
 
 **Note:** The `nextClientIndex(total)` function rotates through LLM endpoints and is used by the AI module.
@@ -85,8 +90,8 @@ All server state is stored in exported objects. No database persistence during a
 Central dispatcher that decrypts incoming messages and routes them to appropriate handlers.
 
 **Message Flow:**
-1. Receive raw WebSocket message
-2. Decrypt using XOR cipher with shared key
+1. Receive raw WebSocket message (an encrypted base64 string)
+2. Decrypt using XOR cipher with shared key (`MY_ENCRYPTION`)
 3. Parse JSON and extract message type
 4. Route to handler based on type
 5. Handler queues response via `queueMessage()`
@@ -102,7 +107,9 @@ Central dispatcher that decrypts incoming messages and routes them to appropriat
 | `Join Lobby` | `joinLobby()` | Adds user to existing draft |
 | `Rejoin Lobby` | `joinLobby()` | Reconnects with username restoration |
 | `Start Draft` | `startDraft()` | Begins draft, assigns seats |
-| `Pick` | `handlePick()` | Processes card selection |
+| `Pick` | `handlePick()` | Processes card selection (optionally with tags) |
+| `Tag` | `tagCards()` + `sendCards()` | Adds tags to cards in the player's pool |
+| `Remove Tag` | `removeTag()` + `sendCards()` | Removes one tag from one card |
 | `Give Last Card` | `giveLastCard()` | Canal Dredger special ability |
 | `Set Commander` | `setCommander()` | Moves card to commander zone |
 | `Remove Commander` | `removeCommander()` | Returns commander to main/side |
@@ -112,14 +119,20 @@ Central dispatcher that decrypts incoming messages and routes them to appropriat
 | `Get Seat Token` | — | Returns player's seat token |
 | `Add NPC` | `addNPC()` | Adds AI drafter to lobby |
 | `Remove NPC` | `removeNPC()` | Removes AI drafter from lobby |
+| `Export Draft` | `exportDraft()` | Sends the whole draft object back to the requester as JSON |
 | `Ack` | — | Acknowledges received message |
+
+**Missing `break` statements (known issue):** some `case` blocks fall through into the next one:
+- `Remove Tag` falls through into `Give Last Card`
+- `Rejoin Draft` falls through into `Draft Data Decision` and then `Get Seat Token`, so every draft rejoin also sends the draft's data to the database
+- `Draft Data Decision` falls through into `Get Seat Token`
 
 **Connection Cleanup (`handleClose`):**
 - Clears message processing interval
 - Removes player from draft's player list
-- Clears seat assignment
+- If the draft allows NPC-only play (`allow_npc_only`) and is drafting, an NPC takes over the seat (`replaceSeatWithNPC`); otherwise the seat is cleared (`seat.player = ""`) so the player can rejoin with their seat token
 - Broadcasts updated player list
-- Deletes user and connection from state
+- Deletes user and connection from state (the message queue and retry state are left in place)
 
 ---
 
@@ -164,10 +177,10 @@ Pushes state updates to connected players.
 
 | Function | Trigger | Recipients | Content |
 |----------|---------|------------|---------|
-| `broadcastUserlist` | Player joins/leaves | All players in draft | Player UUIDs, usernames, NPC flag |
-| `broadcastLobbies` | 2-second interval | Users browsing lobbies | Available drafts with player counts |
-| `broadcastDraftStatus` | State transitions | All players in draft | Status type (e.g., "Start Draft", "Post Draft") |
-| `broadcastDraftState` | 500ms interval during draft | All players in draft | Round, pack contents, picked cards, queues |
+| `broadcastUserlist` | Player joins/leaves | All connected players in draft | `type: "Playerlist"`, UUID → username map, `hasNPC` flag |
+| `broadcastLobbies` | 2-second interval | Users browsing lobbies | `type: "Drafts"`: token, player count and max players of every draft in `Setup Complete` (other drafts appear as `null`) |
+| `broadcastDraftStatus` | State transitions | All human players in draft | Status type (`"Start Draft"`, `"Post Draft"`, `"End Draft"`) |
+| `broadcastDraftState` | 500ms interval during draft | All human players in draft | `type: "DraftState"`: player's state (see `extractDraftState`) and queues |
 
 **Deduplication & Throttling:**
 - `broadcastDraftState` compares current state against `draftStates[uuid]` and `broadcastedQueues[token]`
@@ -192,17 +205,19 @@ The `extractQueues()` function builds a summary of each player's status:
 Handles the setup phase from lobby creation through draft start.
 
 **`createLobby(data, uuid)`**
-1. Validates user isn't already in a draft
-2. Calls Flask API with configuration parameters:
+1. Validates user isn't already in a draft (`users[uuid].token === ""`)
+2. Calls `getDraft()` (`DataBaseCommunications.js`), which calls the Flask API with:
    - `player_count`, `token`, `commander_pack_included`
    - `number_of_rounds`, ratio settings (multi, generic, colorless, land)
-3. On success:
-   - Stores draft in `drafts` state
+3. Sends `Setup OK` or `Setup Failed` back to the creator
+4. On success:
+   - `getDraft()` has stored the draft in `drafts` state, with `partner_rules` (0, 1 or 2) from the request
+   - Sets `allow_npc_only` from the request
    - Broadcasts player list
    - Starts 5-second status check interval
 
 **`joinLobby(data, uuid)`**
-- Validates: draft exists, not full, not already started
+- Validates: draft exists, not full, not in `drafting` state
 - Adds user to draft's player list
 - Clears user's lobby browsing flag
 - Broadcasts updated player list
@@ -211,15 +226,40 @@ Handles the setup phase from lobby creation through draft start.
 1. Sets draft state to `'drafting'`
 2. Broadcasts "Start Draft" status
 3. Shuffles player order
-4. Initializes pick tracking arrays
+4. Initializes pick tracking arrays and sets `last_round` to the highest key in `rounds`
 5. Assigns players to seats (seat0, seat1, ...)
-6. Links seat references to user objects
-7. Clears setup interval, starts 500ms draft status interval
+6. Links seat references to user objects and sets `seat.number`, empty `commanders` and `playerTags`
+7. Runs `checkDraftStatus` once, clears setup interval, starts 500ms interval that runs `checkDraftStatus` and `broadcastDraftState`
 
 **`rejoinDraft(data, uuid)`**
-- Matches seat token to reconnect player
+- Adds the user to the draft's player list
+- Matches seat token to an empty seat (`seat.player === ""`) to reconnect player
 - Restores seat reference
-- If in deckbuilding phase, sends current card state
+- If in deckbuilding phase, sends `Deckbuilding` and the current card state
+
+---
+
+### DataBaseCommunications.js — Flask API Client
+
+Uses `axios` with the base URL from `FLASK_URL`.
+
+**`getDraft(token, player_count, uuid, commander_packs_included, normal_rounds, multi_ratio, generic_ratio, colorless_ratio, land_ratio, partner_rules)`**
+- Calls `GET {FLASK_URL}/{player_count}/{token}/{commander_packs_included}/{normal_rounds}/{multi_ratio}/{generic_ratio}/{colorless_ratio}/{land_ratio}`
+- On `Setup Complete`, creates the draft object in `drafts` (see Data Structures) and returns `{ status: "Setup OK" }`
+- On `Setup Failed`, resets the user's token and returns `{ status: "Setup Failed", errors }`
+- If the HTTP call itself fails (e.g. Flask returns 400), logs the error and returns `undefined`
+
+**`sendDraftData(data)`**
+- Posts the output of `parseDraftData()` to `{FLASK_URL}/draftdata` (fire-and-forget)
+
+---
+
+### DraftDataParser.js — Draft Results
+
+**`parseDraftData(draft, draftDataDecision)`**
+- Builds `{ packs, pools, draftDataDecision }` for the Flask `/draftdata` endpoint
+- `packs` is `draft.picked_packs` (pick order of each emptied pack)
+- `pools` has one entry per player: username, seat token, draft token and the card IDs of their commanders, main and side
 
 ---
 
@@ -232,10 +272,11 @@ Core draft mechanics for card selection and pack passing.
 Main pick handler:
 1. Shuffles pack (prevents position-based inference from timing)
 2. Finds selected card in pack
-3. Calls `pickCard()` to move card to zone
-4. Calls `updateDraftPicks()` to record pick
-5. Checks for Canal Dredger (card ID 1887) special handling
-6. Calls `passPackToNextPlayer()`
+3. If `data.tags` is non-empty, adds the tags to the card and to the seat's `playerTags`
+4. Calls `pickCard()` to move card to zone
+5. Calls `updateDraftPicks()` to record pick
+6. Checks for Canal Dredger (card ID 1887) special handling
+7. Calls `passPackToNextPlayer()` (even if the card wasn't found)
 
 **`pickCard(zone, cardToAdd, userSeat)`**
 - Adds card to specified zone (`main` or `side`)
@@ -259,8 +300,18 @@ Special function for Canal Dredger ability:
 - Adds remaining pack to that seat's queue
 
 **`sendCards(uuid, userSeat)`**
-- Sends current deck state (commanders, main, side) to player
+- Sends current deck state (`type: "Picked Cards"`: commanders, main, side, playerTags) to player
 - Used for reconnection and deckbuilding phase
+
+**`tagCards(data, userSeat)`**
+- Adds each tag in `data.tags` to every card in `data.cards` (IDs, searched in main, side and commanders)
+- Adds the tags to the seat's `playerTags`
+
+**`removeTag(data, userSeat)`**
+- Removes `data.tag` from the card with ID `data.card`
+
+**`exportDraft(draft, uuid)`**
+- Sends `{ type: "Exported Draft", draft }` with the full draft object (all seats and all packs) to the requester; the frontend downloads it as `draft-export.json`
 
 ---
 
@@ -279,7 +330,9 @@ Returns player-specific view:
   commanders: [...cards],
   main: [...cards],
   side: [...cards],
-  canalDredger: "true"      // Whether this player passes last cards to Dredger
+  canalDredger: "true",     // Whether this player passes last cards to Dredger
+  playerTags: [...strings], // Tags this player has created
+  partnerRules: 0           // Partner rule chosen for the draft (0, 1 or 2)
 }
 ```
 
@@ -303,16 +356,17 @@ Monitors draft progress and handles state transitions.
 
 **`checkDraftStatus(draft)`**
 
-Called every 500ms during active draft:
+Called every 5 seconds while in the lobby and every 500ms during an active draft. "Can run" means there is at least one human player, or the draft has `allow_npc_only` set.
 
 | Condition | Action |
 |-----------|--------|
-| Drafting + players present + round complete | Advance to next round |
-| All rounds complete | Transition to deckbuilding |
-| Drafting + no human players | Mark as disconnected |
-| State is 'done' | Clear intervals, broadcast end |
+| Drafting + can run + round not complete | Deal packs from queues to hands |
+| Drafting + can run + round complete | Advance to next round |
+| Drafting + can run + all rounds complete | Set state to `deckbuilding`, broadcast "Post Draft", clear interval |
+| Drafting + no human players + NPC-only not allowed | Mark as `disconnected`, clear intervals |
+| State is `done` | Clear intervals, broadcast "End Draft" (nothing in the code sets `done` at the moment) |
 | Setup Complete + no humans | Delete lobby |
-| Any other empty state | Clear intervals |
+| Any other state with no humans | Clear intervals |
 
 **`goToNextRound(draft)`**
 - Increments round counter
@@ -367,6 +421,8 @@ Simple XOR cipher for WebSocket message obfuscation.
 3. XOR each byte with key byte
 4. Return decoded string
 
+**Wire format:** the client sends the encrypted base64 string as the raw WebSocket message. The server wraps its encrypted payload in JSON: `{"message": "<base64>"}`.
+
 **Note:** This is obfuscation, not security. The shared key is stored in environment variables and provides minimal protection against casual inspection.
 
 ---
@@ -376,12 +432,15 @@ Simple XOR cipher for WebSocket message obfuscation.
 ### Draft Object
 ```javascript
 {
-  token: "draft-abc123",
+  token: "ab12",               // 4-character token generated by the frontend
   state: "drafting",           // "Setup Complete" | "drafting" | "deckbuilding" | "done" | "disconnected"
   player_count: 4,
   players: [...userObjects],
+  partner_rules: 0,            // 0 | 1 | 2, see AI.md / Frontend docs
+  allow_npc_only: false,       // Draft may run without human players
   table: {
-    seat0: { token, player, queue, packAtHand, main, side, commanders, number },
+    seat0: { token, player, queue, packAtHand, main, side, commanders, number,
+             tags, playerTags, canalDredger },
     seat1: { ... },
     ...
   },
@@ -390,9 +449,9 @@ Simple XOR cipher for WebSocket message obfuscation.
     1: { pack0: {...}, pack1: {...}, ... },  // Round 1
     ...
   },
-  round: 1,
+  round: 1,                    // Starts at -1 with commander packs, 0 without; the first round change moves to 0 or 1
   last_round: 8,
-  direction: 1,                // 1 = left, -1 = right
+  direction: 1,                // 1 = left, -1 = right; flips every round
   picks: [],                   // Pick records for stats
   commanderpicks: [],
   picked_packs: [],            // Complete pack pick orders
@@ -411,6 +470,8 @@ Simple XOR cipher for WebSocket message obfuscation.
   isNPC: false                 // AI drafter flag
 }
 ```
+
+NPC seats also carry AI-only fields such as `tags`, `game_plans`, `past_game_plans`, `analysis_summary` and `write_up`; see [AI.md](./AI.md).
 
 ### Pack Object
 ```javascript
@@ -441,9 +502,10 @@ Simple XOR cipher for WebSocket message obfuscation.
 
 | Variable | Purpose |
 |----------|---------|
+| `FLASK_URL` | Base URL of the Flask API (`http://localhost:5002` in the ACI) |
 | `MY_ENCRYPTION` | Shared key for XOR message encryption |
 | `MODEL` | Azure OpenAI deployment name (for NPCs) |
-| `ENDPOINT_*` / `KEY_*` | Regional LLM endpoint credentials |
+| `ENDPOINT_*` / `KEY_*` | Regional LLM endpoint credentials (`FRANCE`, `GERMANY`, `ITALY`, `POLAND`, `SWEDEN`, `SPAIN`, `SWISS`) |
 
 ---
 
@@ -455,3 +517,5 @@ Simple XOR cipher for WebSocket message obfuscation.
 - Message acknowledgment prevents lost picks due to network issues
 - Pack shuffling before picks prevents timing-based information leakage
 - Canal Dredger is a special MTG card (ID 1887) that receives the last card from each pack
+- NPC behaviour (`NPC.js`, `NPCResults.js`, `AI/`) is documented in [AI.md](./AI.md)
+- There are no automated tests for the server yet (`npm test` is a placeholder)

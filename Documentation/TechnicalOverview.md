@@ -5,22 +5,27 @@
 ```mermaid
 graph TD
 
-    subgraph GitHub Pages
+    subgraph GitHub repository
         DraftData(data.json)
+        Achievements(achievementsData.json)
     end
 
     subgraph Azure WebApp
         CubeStats[CubeStats]
-        CubeStats -- read --> DraftData
+        CubeStats -- fetch raw file --> DraftData
+        CubeStats -- fetch raw file --> Achievements
+    end
+
+    subgraph Cloud PostgreSQL host
+        DB((PostgreSQL Database))
     end
 
     subgraph Local Machine
-        DB((PostgreSQL Database))
         DCS[(Database Content Service)]
         CubeStatsData[(CubeStatsData ETL)]
-        DCS -- Local Connection --> DB
-        CubeStatsData -- Local Read --> DB
-        CubeStatsData -- export --> DraftData
+        DCS -- read/write --> DB
+        CubeStatsData -- read --> DB
+        CubeStatsData -- commit & push --> DraftData
     end
 
     subgraph Azure Container Instance
@@ -30,14 +35,14 @@ graph TD
         
         React <-- WebSocket --> Node
         Node -- HTTP --> FlaskAPI
-        FlaskAPI -- SSH Tunnel --> DB
+        FlaskAPI -- SSL connection --> DB
     end
 
  ```
 
 ## Development context
 
-This project serves as my first larger-scale independent build, and the architecture reflects a balance between exploring new technologies and leveraging tools I’m already comfortable with. Rather than optimizing for large-scale efficiency, decisions were made with learning and practicality in mind. For example, the system initially ran entirely in the Azure cloud for better performance, but was migrated to a local PostgreSQL setup due to post-trial costs. While SSH tunneling introduces some latency, it’s currently the only notable bottleneck. Given the low likelihood of wider use, suboptimal but stable solutions are perfectly acceptable — at least for now.
+This project serves as my first larger-scale independent build, and the architecture reflects a balance between exploring new technologies and leveraging tools I’m already comfortable with. Rather than optimizing for large-scale efficiency, decisions were made with learning and practicality in mind. For example, the database has moved several times: it started in Azure, was moved to a PostgreSQL instance on a local desktop (reached through an SSH tunnel) because of post-trial costs, and now runs on a cloud-hosted PostgreSQL instance that all services connect to directly. Given the low likelihood of wider use, suboptimal but stable solutions are perfectly acceptable — at least for now.
 
 ## Resource Management & CI/CD
 
@@ -59,29 +64,32 @@ terraform/
 Terraform is run locally and manages:
 - Azure Container Instance (container config, resource allocation, networking)
 - Azure Web App (stats webapp)
-- AI Foundry services (7 regional deployments)
+- AI Foundry services (7 regional deployments, each serving a `gpt-4.1-mini` deployment named `draft-model`)
 
 Environment variables and secrets are injected via Terraform from local `.tfvars` files (not committed). AI foundry endpoints and keys are pulled dynamically using data sources.
 
 ### CD Pipeline
 
-The draft simulator has a GitHub Actions pipeline (`.github/workflows/deploy-prod.yml`) that triggers on pushes to the `release` branch when changes occur in:
+The draft simulator has a GitHub Actions pipeline (`.github/workflows/deploy_prod.yml`) that triggers on pushes to the `release` branch when changes occur in:
 - `Server/`, `Simulator/`, `Flask_server/`
-- Dockerfiles, `docker-compose.yml`
-- The workflow file itself
+- `Simu_Dockerfile`, `Server_Dockerfile`, `Flask_Dockerfile`, `docker-compose.yml`, `deploy-aci.yaml`
+
+The path filter also lists `.github/workflows/deploy-prod.yml` (with a hyphen), which doesn't match the real file name `deploy_prod.yml`, so changes to the workflow alone don't trigger it.
 
 The pipeline:
-1. Builds Docker images via `docker compose build`
-2. Pushes images to Azure Container Registry
-3. Restarts the ACI to pull new images
+1. Logs in to Azure Container Registry (`cubecontainers.azurecr.io`)
+2. Builds Docker images via `docker compose build`
+3. Pushes images to the registry via `docker compose push`
 
-Frontend build args (`VITE_*` variables) are injected at build time from GitHub Secrets. Backend/Flask environment variables are managed by Terraform, not the pipeline.
+The pipeline does not restart the Azure Container Instance. The ACI runs the `:latest` images, so new images go live the next time the container group is restarted or recreated (e.g. via Terraform).
+
+Frontend build args (`VITE_*` variables) are injected at build time: `VITE_MY_ENCRYPTION` comes from GitHub Secrets, while `VITE_REACT_APP_WS_URL` is set directly in the workflow file. Backend/Flask environment variables are managed by Terraform, not the pipeline.
 
 ### Secrets Management
 
 | Component | Secrets Source |
 |-----------|----------------|
-| Frontend (build time) | GitHub Secrets → Docker build args |
+| Frontend (build time) | GitHub Secrets / workflow env → Docker build args |
 | Backend & Flask (runtime) | Terraform → ACI env vars |
 | AI Foundry keys | Terraform data sources (dynamic) |
 | ACR credentials | Terraform data sources (dynamic) |
@@ -92,11 +100,11 @@ Details on each component from the system diagram:
 
 | Component | Description | 
 |----------|----------|
-| [PostgreSQL Database](./PostgreSQL.md)  | 	Local PostgreSQL storing all data  |
+| [PostgreSQL Database](./PostgreSQL.md)  | 	Cloud-hosted PostgreSQL storing all data  |
 | [Database Content Service](./DCS.md)  | For maintaining contents of the cube  |
-| [CubeStatsData ETL](./CubeStatsETL.md) | Builds JSON stats from local DB |
-| [CubeStats WebApp](./CubeStatsWebApp.md) | Loads JSON stats from GitHub Pages |
-| [Flask API](./FlaskAPI.md) |	DB middleware (via SSH) |
+| [CubeStatsData ETL](./CubeStatsETL.md) | Builds JSON stats from the DB |
+| [CubeStats WebApp](./CubeStatsWebApp.md) | Loads JSON stats from the GitHub repository |
+| [Flask API](./FlaskAPI.md) |	DB middleware for the draft app |
 | [AI drafter Agents](./AI.md) | LLM-powered NPCs that draft, analyze, and build game plans |
 | [Node.js Backend](./Backend.md) | Backend logic + WebSocket manager for Draft App |
-| [React Frontend](FrontEnd.md) | Draft UI |
+| [React Frontend](FrontEnd.md) | Draft UI (views are detailed in [Frontend_Views.md](./Frontend_Views.md)) |
