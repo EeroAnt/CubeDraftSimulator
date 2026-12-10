@@ -4,8 +4,8 @@
 Provides a command-line interface for maintaining the cube contents in the PostgreSQL database. Enables controlled editing of card data and commander configuration, ensuring consistency and preventing accidental corruption.
 
 ## Accessed by
-- Local administrators via terminal
-- Direct connection to the local PostgreSQL instance
+- Local administrators via terminal (`run_manager.ps1` in the repo root starts it)
+- Connects directly to the PostgreSQL database through `SharedDBConnection/database_connection.py` (credentials from a local `.env`)
 
 ## Features & Modules
 
@@ -80,6 +80,11 @@ The following summaries are printed to the terminal:
    - Outputs color identity distribution across the commander pool, grouped and sorted by count.
 
 This feature is primarily intended for local maintenance and sanity-checks, especially before running drafts or making bulk edits.
+
+### 8. Print a Draft
+ - Lists recorded drafts (`draft_id` and the usernames that took part), read from the `drafts` table.
+ - Writes the cards of a chosen draft to `draft_<draft_id>.txt`: commanders first, then the other cards ordered by `draft_pool` and name, each with the username of the player who drafted it.
+ - Useful for sorting a physical cube after a draft played with the app.
 
 ## Notes
 - The service is modular and interactive — all actions are performed via numbered menu selections in the CLI.

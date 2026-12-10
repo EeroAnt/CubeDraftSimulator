@@ -5,10 +5,10 @@ A companion interface to explore data from the custom Magic: The Gathering cube 
 
 ## Accessed by
 - Users navigating to the CubeStats web interface
-- App fetches the latest `data.json` file from GitHub Pages on page load
+- On page load the app calls its own backend (`/api/data` and `/api/achievements`), which fetches the latest `data.json` and `achievementsData.json` from this repository's `main` branch on GitHub
 
 ## Frontend Stack
-- Built with **React**
+- Built with **React** 19 and Vite
 - Uses **Recharts** for charting (`BarChart`, `PieChart`, etc.)
 - Styled with **Tailwind CSS**
 - Navigation and view switching are handled via local state (`mode`) — no client-side routing or URLs
@@ -20,19 +20,25 @@ A companion interface to explore data from the custom Magic: The Gathering cube 
   - `ColorId` (Color Identity)
   - `DraftPool`
   - `Commander`
-  - `NotDrafted`
+  - `AllCards`
+  - `Achievements`
   - `CardView` and `Home`
 
 ## Hosting & Deployment
-- Hosted as a **static site** on Azure Free Tier Web App
-- Built output (`dist/`) is deployed directly to the backend
-- The Node.js backend is minimal: it fetches the `data.json` on load and serves it to the frontend
-- No frontend rebuild is required when `data.json` is updated — the backend always fetches the most recent version
+- Hosted on an Azure Web App (Free tier, F1, Node 20), managed by Terraform (`terraform/apps/stats`)
+- Built frontend output (`dist/`) is served by a small Express backend (`CubeStats/CubeStatsBack/server.js`)
+- Backend endpoints:
+  - `GET /api/data` — fetches `DATA_URL` (raw `data.json` on GitHub) and returns it
+  - `GET /api/achievements` — fetches `ACHIEVEMENTS_URL` (raw `achievementsData.json` on GitHub) and returns it
+  - Everything else serves `dist/index.html`
+- `DATA_URL` and `ACHIEVEMENTS_URL` are app settings set by Terraform
+- No frontend rebuild is required when the JSON files are updated — the backend fetches the most recent version on every request
 
 ## Update Workflow for data
-1. Run the ETL script to generate a new `data.json`
-2. Push the updated file to GitHub Pages
-3. On next app refresh, the backend fetches the fresh data and serves it to the React frontend
+1. Run `update_stats_data.ps1`, which runs the ETL script to generate a new `data.json` and commits and pushes it
+2. On next app refresh, the backend fetches the fresh data and serves it to the React frontend
+
+Achievements are edited by hand in `CubeStats/CubeStatsData/achievementsData.json` and pushed with `update_achievements.ps1`.
 
 ## Main Features
 
@@ -55,10 +61,14 @@ A companion interface to explore data from the custom Magic: The Gathering cube 
 - View all commanders by color identity, with draft pick data where available
 - Includes a breakdown of card type distributions from all colors allowed under each commander's identity — useful for evaluating archetype support
 
-### Not Drafted
+### All Cards
 - Search and filter across the entire cube, regardless of draft data
 - Useful for exploring support for specific playstyles, archetypes, or deck ideas
 - Handy for verifying if a particular card exists in the cube, even if it hasn’t been drafted yet
+
+### Achievements
+- A hand-maintained bucket list of things worth pulling off with the cube (combo kills, alternate win conditions, silly challenges)
+- Items are grouped by category; each has a title, optional note and sub-items, and can be marked as claimed
 
 ## Notes
 - The app relies on `data.json` structure staying consistent — changes to the format should be mirrored in the frontend
