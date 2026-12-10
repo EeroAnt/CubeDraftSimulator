@@ -41,7 +41,7 @@ Handles NPC creation, removal, and the main processing loop.
 **Key Functions:**
 
 - `addNPC(draft)` — Assigns a random name from a predefined pool of 8, uses `name + draft token` as its UUID, and starts the 200ms processing interval.
-- `removeNPC(draft)` — Removes the first NPC in the player list, clears its interval and removes its state. (It would also abort `state.currentAnalysis`, but nothing sets that field, so in-flight LLM calls are not cancelled.)
+- `removeNPC(draft)` — Removes the first NPC in the player list, clears its interval and removes its state. It's only used in the lobby, before the draft starts, so there's no LLM call in progress to cancel.
 - `replaceSeatWithNPC(draft, seat)` — When a human disconnects mid-draft in a draft created with `allow_npc_only`, a new NPC takes over their seat and keeps drafting.
 - `processNPC(npcUUID, draft)` — Main tick function that routes to picking, analysis, or write-up generation based on draft state.
 
@@ -184,7 +184,7 @@ In production these files live inside the container and are lost when it restart
 
 ## Notes
 - NPCs use the same seat structure as human players, making them interchangeable from the draft engine's perspective
-- `analyzePoolWithLLM` passes `state.reasoning` to the analyzer, but the NPC state stores the last pick reasoning as `latestReasoning`, so `latestReasoning` is never sent (known issue)
+- `analyzePoolWithLLM` passes the NPC's last pick reasoning (`state.latestReasoning`) to the analyzer
 - No AI keys are available in development sandboxes; tests should mock `AI/Caller.js` / `AI/Client.js`
 - The 200ms tick rate balances responsiveness with API call efficiency
 - Game plan limit (3) prevents cognitive overload in the prompts while allowing strategic flexibility

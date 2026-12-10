@@ -122,11 +122,6 @@ Central dispatcher that decrypts incoming messages and routes them to appropriat
 | `Export Draft` | `exportDraft()` | Sends the whole draft object back to the requester as JSON |
 | `Ack` | — | Acknowledges received message |
 
-**Missing `break` statements (known issue):** some `case` blocks fall through into the next one:
-- `Remove Tag` falls through into `Give Last Card`
-- `Rejoin Draft` falls through into `Draft Data Decision` and then `Get Seat Token`, so every draft rejoin also sends the draft's data to the database
-- `Draft Data Decision` falls through into `Get Seat Token`
-
 **Connection Cleanup (`handleClose`):**
 - Clears message processing interval
 - Removes player from draft's player list

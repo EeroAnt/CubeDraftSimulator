@@ -116,6 +116,7 @@ export async function handleMessage(message, uuid) {
     case "Remove Tag":
       await removeTag(data, users[uuid].seat);
       sendCards(uuid, users[uuid].seat);
+      break;
 
     case "Give Last Card":
       giveLastCard(drafts[data.token], users[uuid].seat.packAtHand);
@@ -154,10 +155,12 @@ export async function handleMessage(message, uuid) {
         const message = { status: 'No Draft' };
         queueMessage(uuid, message);
       }
+      break;
 
     case "Draft Data Decision":
       const draftData = parseDraftData(drafts[data.token], data.decision);
       sendDraftData(draftData);
+      break;
     case "Get Seat Token":
       const message = {
         status: 'OK',

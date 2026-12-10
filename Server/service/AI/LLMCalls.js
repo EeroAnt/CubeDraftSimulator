@@ -44,7 +44,7 @@ export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule) => {
     call_number++;
     
     const state = getNPCState(npcUUID);
-    const analysisData = parseAnalysisDataFromSeat(seat, state.reasoning, partnerRule);
+    const analysisData = parseAnalysisDataFromSeat(seat, state.latestReasoning, partnerRule);
     
     const input = [
       { role: "system", content: systemMessage },

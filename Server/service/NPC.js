@@ -65,10 +65,6 @@ export const removeNPC = (draft) => {
   broadcastUserlist(draft);
   clearInterval(intervalIDs[npc.uuid]);
   delete intervalIDs[npc.uuid];
-  const state = npcStates.get(npc.uuid);
-  if (state?.currentAnalysis) {
-    state.currentAnalysis.abort();
-  }
   npcStates.delete(npc.uuid);
   console.log(`Removed NPC: ${npc.username}`);
 };

@@ -73,8 +73,7 @@ Environment variables and secrets are injected via Terraform from local `.tfvars
 The draft simulator has a GitHub Actions pipeline (`.github/workflows/deploy_prod.yml`) that triggers on pushes to the `release` branch when changes occur in:
 - `Server/`, `Simulator/`, `Flask_server/`
 - `Simu_Dockerfile`, `Server_Dockerfile`, `Flask_Dockerfile`, `docker-compose.yml`, `deploy-aci.yaml`
-
-The path filter also lists `.github/workflows/deploy-prod.yml` (with a hyphen), which doesn't match the real file name `deploy_prod.yml`, so changes to the workflow alone don't trigger it.
+- `.github/workflows/deploy_prod.yml` itself
 
 The pipeline:
 1. Logs in to Azure Container Registry (`cubecontainers.azurecr.io`)
