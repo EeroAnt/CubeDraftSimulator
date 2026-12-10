@@ -36,7 +36,7 @@ const withTimeout = (promise, ms) => {
   return Promise.race([promise, timeout]);
 };
 
-export const callLLM = async (input, mode, maxAttempts = 5) => {
+export const callLLM = async (input, mode, maxAttempts = 5, signal) => {
   const client = getClient();
   let attempt = 0;
   let format = ""
@@ -71,7 +71,7 @@ export const callLLM = async (input, mode, maxAttempts = 5) => {
           text: {
             format: format
           }
-        }),
+        }, { signal }),
         TIMEOUT_MS
       );
 
@@ -90,6 +90,7 @@ export const callLLM = async (input, mode, maxAttempts = 5) => {
         
         if (attempt < maxAttempts) {
           await new Promise(resolve => setTimeout(resolve, waitTime * 1000));
+          signal?.throwIfAborted();
         }
       } else if (error.message?.includes('timed out')) {
         console.error(`LLM call timed out (${mode})`);

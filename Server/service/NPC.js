@@ -118,9 +118,10 @@ const processNPC = async (npcUUID, draft) => {
     if (state.analysisComplete || seat.queue.length > 0) return;
     
     state.isAnalyzing = true;
+    state.currentAnalysis = new AbortController();
     try {
       console.log(`${npcUUID} is analysing its pool.`);
-      const context = await analyzePoolWithLLM(seat, npcUUID, draft.partner_rules);
+      const context = await analyzePoolWithLLM(seat, npcUUID, draft.partner_rules, state.currentAnalysis.signal);
       if (context?.summary) {
         seat.analysis_summary = context.summary;
       }
@@ -131,6 +132,7 @@ const processNPC = async (npcUUID, draft) => {
     } finally {
       console.log(`${npcUUID} has finished analyzing.`);
       state.isAnalyzing = false;
+      state.currentAnalysis = null;
     }
   }
 };

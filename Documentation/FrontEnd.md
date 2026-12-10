@@ -105,8 +105,6 @@ Consumes `useGameState()` and conditionally renders the appropriate view based o
 | `"Post Draft"` | `<PostDraft />` | Deckbuilding and export |
 | `"Waiting"` | `<WaitingRoom />` | Server response pending |
 
-`useGameState` can also set `mode` to `"DeckBuilder"` (on an `End Draft` message), but `App.jsx` renders nothing for it. The server never sends `End Draft` at the moment, so this doesn't happen in practice.
-
 All game state is passed as props via spread operator: `<Home {...gameState} />`
 
 ---
@@ -255,9 +253,8 @@ The `useEffect` on `decryptedMessage` routes responses by mode and message type.
 - `DraftState` → Update pack, queues, deck zones, round, seat token, partner rules, tags
 - `Picked Cards` → Sync deck state
 - `Post Draft` → Transition to PostDraft
-- `End Draft` → Set mode to DeckBuilder (see App.jsx note)
 
-**Post Draft / DeckBuilder:**
+**Post Draft:**
 - `Picked Cards` → Sync deck state
 
 #### Computed Values
