@@ -108,16 +108,22 @@ export function startDraft(data) {
   }
 
   checkDraftStatus(drafts[data.token]);
-  if (intervalIDs[data.token]) {
-    clearInterval(intervalIDs[data.token]);
+  startDraftInterval(data.token);
+};
+
+// (Re)starts the draft's 500ms loop. It also runs during deckbuilding, where
+// its DraftState broadcasts keep idle WebSocket connections alive.
+function startDraftInterval(token) {
+  if (intervalIDs[token]) {
+    clearInterval(intervalIDs[token]);
   }
 
-  intervalIDs[data.token] = setInterval(() => {
-    // console.log('checking draft status', drafts[data.token].token);
-    checkDraftStatus(drafts[data.token]);
-    broadcastDraftState(drafts[data.token]);
+  intervalIDs[token] = setInterval(() => {
+    // console.log('checking draft status', drafts[token].token);
+    checkDraftStatus(drafts[token]);
+    broadcastDraftState(drafts[token]);
   }, 500);
-};
+}
 
 export function rejoinDraft(data, uuid) {
 
@@ -144,6 +150,9 @@ export function rejoinDraft(data, uuid) {
       const message = { status: 'OK', type: 'Deckbuilding' };
       queueMessage(uuid, message);
       sendCards(uuid, users[uuid].seat);
+      // The loop stops when every human has left (e.g. the last player
+      // reloaded the page), so restart it for the returning player.
+      startDraftInterval(data.token);
     }
   }
 };
