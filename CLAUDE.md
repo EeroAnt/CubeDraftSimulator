@@ -28,7 +28,7 @@ More detail: `Documentation/TechnicalOverview.md`, `Documentation/Backend.md`, `
 - The owner develops on Windows with PowerShell 5.1. Helper scripts in the repo root are `.ps1` (`run_dev.ps1` starts the dev stack with docker-compose). Write any new helper scripts for the owner in PowerShell 5.1-compatible syntax.
 - Agent sandboxes are Linux; run tools directly there:
   - Frontend: `cd Simulator && npm ci && npm run lint && npm run build`
-  - Server: `cd Server && npm ci && npm test` *(no test runner yet; adding one is planned)*
+  - Server: `cd Server && npm ci && npm test` (Vitest integration tests, see `Server/tests/README.md`)
   - Flask: `cd Flask_server && pip install -r requirements.txt && python -m pytest Tests` *(needs a throwaway Postgres; see below)*
 
 ## Testing status
@@ -36,9 +36,9 @@ More detail: `Documentation/TechnicalOverview.md`, `Documentation/Backend.md`, `
 - `Flask_server/Tests/` are integration tests against a throwaway PostgreSQL. `Tests/conftest.py` creates a fresh `cubedraft_test_*` database, loads the repo's `schema.sql` and a small made-up cube (`Tests/support/seed.py`, never production data), and drops it afterwards. Connection comes from `TEST_DB_HOST`/`TEST_DB_PORT`/`TEST_DB_USER`/`TEST_DB_PASSWORD` (default `127.0.0.1:55432`, `postgres`/`postgres`); non-local hosts are refused unless `TEST_DB_ALLOW_REMOTE=1`. Without a reachable server the tests are skipped.
   - Windows: `.\run_flask_tests.ps1` needs only Docker. It starts a Postgres container, runs pytest in a `python:3.10-slim` container with the repo mounted (nothing installed on the host), and removes the Postgres container. The owner avoids installing Python packages globally, so keep it that way.
   - Linux sandbox: start a local Postgres on port 55432 (e.g. `initdb` + `pg_ctl` from `/usr/lib/postgresql/*/bin`, or `docker run -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=postgres postgres:18-alpine`), then run pytest.
-- `Server/` and `Simulator/` have no tests.
+- `Server/` has Vitest integration tests in `Server/tests/`: the real server over WebSockets, with a fake Flask HTTP API and mocked AI calls. `Simulator/` has no tests.
 - Preferred direction: Vitest for both Node and React code; pure logic first (`Server/service/Utils.js`, `DraftFunctions.js`, `DraftSetup.js`), then multi-client WebSocket integration tests with mocked Flask and AI calls.
-- `Server/index.js` starts the server on import. Integration tests will need it refactored to export a start function. Keep that refactor small and behaviour-preserving.
+- `Server/index.js` starts the server on import; tests use `startServer()` from `Server/service/StartServer.js` instead.
 
 ## Rules
 
