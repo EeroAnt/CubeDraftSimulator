@@ -17,7 +17,7 @@ Earlier the database ran in Azure, and later on a local Windows desktop reached 
 ### Connection:
 All services connect directly using the `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` environment variables:
 
- - Flask API: `Flask_server/src/operations/database/db.py`, with `sslmode="require"`. In production the variables are set on the ACI by Terraform.
+ - Flask API: `Flask_server/src/operations/database/db.py`. SSL mode comes from `DB_SSLMODE` and defaults to `require`; only the integration tests set it (to `disable`, for a local throwaway Postgres). In production the variables are set on the ACI by Terraform.
  - Database Content Service and CubeStatsData ETL: the shared helper `SharedDBConnection/database_connection.py`, which reads a local `.env` file.
 
 Each Flask request opens its own connection and closes it when done.
@@ -30,12 +30,14 @@ Each Flask request opens its own connection and closes it when done.
  - `picked_commander_packs`: Similar to picked_packs, but for 5-card commander packs (pick1 to pick5).
  - `drafts`: Records draft outcomes with columns `draft_id` (draft token), `card_id`, `seat` (seat token) and `username`. This table is also used to generate sorted card lists for traditional (physical) play.
 
-The `CREATE TABLE` statements for `drafts`, `picked_packs` and `picked_commander_packs` are in `Flask_server/src/operations/database/queries/table_generation_queries.py`.
+The full schema is in `schema.sql` in the repository root (a `pg_dump --schema-only` of the real database), which is the source of truth. `Flask_server/src/operations/database/queries/table_generation_queries.py` also has `CREATE TABLE` statements for `drafts`, `picked_packs` and `picked_commander_packs`; `Flask_server/Tests/table_generation_test.py` checks that they match `schema.sql`.
+
+The Flask integration tests build a throwaway database from `schema.sql` with made-up seed data; see [FlaskAPI.md](./FlaskAPI.md#testing). They never connect to the real database.
 
 ### Security & Access Control:
 
  - Password authentication; credentials are kept in environment variables and never committed
- - The Flask API requires an SSL connection
+ - The Flask API requires an SSL connection (`DB_SSLMODE` defaults to `require`)
  - Plan to add a lower-privilege user for ETL reads
 
 ### Notes:
