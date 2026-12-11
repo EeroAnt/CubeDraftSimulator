@@ -47,4 +47,5 @@ More detail: `Documentation/TechnicalOverview.md`, `Documentation/Backend.md`, `
 - Never commit secrets or `.env` files. Use placeholder values in examples and tests.
 - Keep changes focused on the task. No drive-by refactors or reformatting of unrelated files.
 - Don't change the WebSocket message format without updating both the frontend and the server in the same PR.
+- Keep docs in step with code: when a change affects behaviour, setup, configuration, schema or anything described in `Documentation/`, `CLAUDE.md` or a README, update those docs in the same PR. Don't leave docs for a follow-up.
 - In the PR description, say what changed, how you tested it, and anything you couldn't test (e.g. because it needs the DB).
