@@ -51,12 +51,85 @@ describe('reconnecting', () => {
       expect(seat.main).toHaveLength(4);
     });
 
-  // Known bug: "Rejoin Draft" with a seat token that is taken (or wrong)
-  // still adds the user to draft.players, without a seat. The draft loop
-  // then throws in extractQueues (player.seat is undefined) every 500 ms and
-  // nobody in that draft gets DraftState updates again. Turn this into a
-  // real test once rejoinDraft refuses a seat it cannot give.
-  it.todo('refuses Rejoin Draft for a seat that someone else holds');
+  it('refuses Rejoin Draft for a seat that someone else holds', async () => {
+    const players = await Promise.all(['cy', 'di'].map(n => h.client(n)));
+    const token = await h.startDraft(players);
+    const taken = seatOf(token, 'cy');
+    const holder = taken.player;
+
+    const intruder = await h.client();
+    intruder.send({ type: 'Rejoin Draft', username: 'eve', token,
+      seat: taken.token });
+    await intruder.waitForStatus('No Draft');
+    expect(taken.player).toBe(holder);
+    expect(h.drafts[token].players.map(p => p.username))
+      .not.toContain('eve');
+
+    // The draft keeps working for the real players.
+    const pickers = players.map(p => autoPick(p));
+    await Promise.all(pickers.map(p => p.done));
+    expect(h.drafts[token].state).toBe('deckbuilding');
+  });
+
+  it('refuses Rejoin Draft for a seat token that does not exist',
+    async () => {
+      const players = await Promise.all(['ed', 'flo'].map(n => h.client(n)));
+      const token = await h.startDraft(players);
+      const stranger = await h.client();
+      stranger.send({ type: 'Rejoin Draft', username: 'zed', token,
+        seat: 'zzzz' });
+      await stranger.waitForStatus('No Draft');
+      expect(h.drafts[token].players).toHaveLength(2);
+    });
+
+  it('deals the next round to a seat whose player is disconnected',
+    async () => {
+      const players = await Promise.all(['gail', 'hob'].map(n => h.client(n)));
+      const token = await h.startDraft(players, { number_of_rounds: 2 });
+      const [gail, hob] = players;
+      const draft = h.drafts[token];
+      const hobSeat = seatOf(token, 'hob');
+
+      // Two players, 4-card packs: each makes 4 picks per round. Hob makes
+      // all of his, Gail holds back her last one, Hob leaves, and then
+      // Gail's last pick ends the round while Hob is gone.
+      const picked = new Set();
+      const pickOnce = async (client) => {
+        const m = await client.waitFor(
+          x => x.type === 'DraftState' && x.state.packAtHand.length > 0 &&
+            !x.state.packAtHand.some(c => picked.has(c.id)),
+          { since: 0, label: 'fresh pack' }
+        );
+        const card = m.state.packAtHand[0];
+        picked.add(card.id);
+        client.send({ type: 'Pick', card: card.id, zone: 'main', token });
+        return card;
+      };
+      const firstOf = client => client.waitFor(
+        x => x.type === 'DraftState' && x.state.main.length === 0);
+      await Promise.all([firstOf(gail), firstOf(hob)]);
+
+      for (let i = 0; i < 3; i++) {
+        await Promise.all([pickOnce(gail), pickOnce(hob)]);
+      }
+      await pickOnce(hob);
+      await expect.poll(() => hobSeat.main.length).toBe(4);
+      await hob.close();
+      await expect.poll(() => hobSeat.player).toBe('');
+
+      await pickOnce(gail);
+      await expect.poll(() => draft.round).toBe(2);
+      expect(hobSeat.queue.length + hobSeat.packAtHand.cards.length)
+        .toBeGreaterThan(0);
+
+      const back = await h.client();
+      back.token = token;
+      back.send({ type: 'Rejoin Draft', username: 'hob', token,
+        seat: hobSeat.token });
+      const pickers = [autoPick(gail), autoPick(back)];
+      await Promise.all(pickers.map(p => p.done));
+      expect(hobSeat.main).toHaveLength(8);
+    });
 
   it('rejoins deckbuilding with the drafted cards', async () => {
     const players = await Promise.all(['fy', 'gil'].map(n => h.client(n)));

@@ -227,9 +227,9 @@ Handles the setup phase from lobby creation through draft start.
 7. Runs `checkDraftStatus` once, clears setup interval, starts 500ms interval that runs `checkDraftStatus` and `broadcastDraftState`
 
 **`rejoinDraft(data, uuid)`**
-- Adds the user to the draft's player list
-- Matches seat token to an empty seat (`seat.player === ""`) to reconnect player
-- Restores seat reference
+- Looks for the seat whose token matches `data.seat` and that is empty (`seat.player === ""`)
+- If there is none (wrong token, or someone holds the seat), replies `{ status: 'No Draft' }` and does not add the user to the draft
+- Otherwise links the seat to the user and adds the user to the draft's player list
 - If in deckbuilding phase, sends `Deckbuilding` and the current card state
 
 ---

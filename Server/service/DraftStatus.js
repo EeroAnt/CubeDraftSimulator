@@ -49,11 +49,12 @@ export function checkDraftStatus(draft) {
 function goToNextRound(draft) {
   console.log('round:', draft.round);
   draft.direction *= -1;
+  // Deal by seat, not by player: a player who is disconnected is missing
+  // from draft.players, but their seat still gets its pack.
   for (let i = 0; i < draft.player_count; i++) {
-    const player = draft.players[i];
     const pack = [draft.rounds[draft.round][`pack${i}`]];
 
-    player.seat.queue = pack;
+    draft.table[`seat${i}`].queue = pack;
   }
 }
 

@@ -136,7 +136,7 @@ const NPCPick = async (draft, seat, npcUUID) => {
   const state = getNPCState(npcUUID)
   let cardId, reasoning;
 
-  if (seat.packAtHand.cards < 2) {
+  if (seat.packAtHand.cards.length < 2) {
     cardId = seat.packAtHand.cards[0].id;
     reasoning = "Last card in the pack";
   } else {

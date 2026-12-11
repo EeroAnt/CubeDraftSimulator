@@ -53,11 +53,9 @@ describe('NPC seats', () => {
 
     await autoPick(human).done;
     expect(npc.seat.main).toHaveLength(6);
-    // NPCPick means to take the last card of a pack without asking the LLM,
-    // but its check is `seat.packAtHand.cards < 2` (an array compared to a
-    // number, always false), so the LLM is asked for every card: 3 calls per
-    // 3-card pack. Once that is `.cards.length < 2` this should be 4.
-    expect(pickCardWithLLM).toHaveBeenCalledTimes(6);
+    // The last card of a pack is taken without asking the LLM, so 2 LLM
+    // calls per 3-card pack.
+    expect(pickCardWithLLM).toHaveBeenCalledTimes(4);
     expect(pickCardWithLLM.mock.calls[0][0].cards_to_pick_from)
       .toHaveLength(3);
     expect(analyzePoolWithLLM).toHaveBeenCalled();

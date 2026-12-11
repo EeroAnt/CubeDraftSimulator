@@ -127,32 +127,35 @@ function startDraftInterval(token) {
 
 export function rejoinDraft(data, uuid) {
 
-  if (Object.keys(drafts).includes(data.token)) {
+  const draft = drafts[data.token];
+  if (!draft) return;
 
-    users[uuid].token = data.token;
-    drafts[data.token].players =
-      drafts[data.token].players.concat(users[uuid]);
-    if (drafts[data.token].state === 'drafting') {
-      broadcastUserlist(drafts[data.token]);
-    }
-    for (const seat in drafts[data.token].table) {
+  // Only hand back a seat that matches the token and is free. Anyone else
+  // would join the draft without a seat, which breaks the draft loop.
+  const seat = Object.values(draft.table).find(
+    seat => seat.token === data.seat && seat.player === ""
+  );
+  if (!seat) {
+    console.log(`No free seat ${data.seat} in draft ${data.token}`);
+    queueMessage(uuid, { status: 'No Draft' });
+    return;
+  }
 
-      if (drafts[data.token].table[seat].token === data.seat &&
-        drafts[data.token].table[seat].player === "") {
+  users[uuid].token = data.token;
+  seat.player = uuid;
+  users[uuid].seat = seat;
+  draft.players = draft.players.concat(users[uuid]);
+  if (draft.state === 'drafting') {
+    broadcastUserlist(draft);
+  }
 
-        drafts[data.token].table[seat].player = uuid;
-        users[uuid].seat = drafts[data.token].table[seat];
-      }
-    }
-
-    if (drafts[data.token].state === 'deckbuilding') {
-      console.log('joining deckbuilding');
-      const message = { status: 'OK', type: 'Deckbuilding' };
-      queueMessage(uuid, message);
-      sendCards(uuid, users[uuid].seat);
-      // The loop stops when every human has left (e.g. the last player
-      // reloaded the page), so restart it for the returning player.
-      startDraftInterval(data.token);
-    }
+  if (draft.state === 'deckbuilding') {
+    console.log('joining deckbuilding');
+    const message = { status: 'OK', type: 'Deckbuilding' };
+    queueMessage(uuid, message);
+    sendCards(uuid, users[uuid].seat);
+    // The loop stops when every human has left (e.g. the last player
+    // reloaded the page), so restart it for the returning player.
+    startDraftInterval(data.token);
   }
 };
