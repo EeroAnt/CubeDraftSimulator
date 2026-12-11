@@ -90,7 +90,7 @@ Integration tests in `Flask_server/Tests/` run against a throwaway PostgreSQL, n
 - The tests connect with `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` and `TEST_DB_PASSWORD` (defaults `127.0.0.1`, `55432`, `postgres`, `postgres`), separate from the app's `DB_*` variables. Non-local hosts are refused unless `TEST_DB_ALLOW_REMOTE=1`. If no server is reachable the tests are skipped.
 - They cover pool generation, draft setup, the draft setup route, `POST /draftdata`, and that `table_generation_queries.py` matches `schema.sql`.
 
-On Windows, run `.\run_flask_tests.ps1` from the repository root. It starts a `postgres:18-alpine` container in Docker, runs pytest in `Flask_server`, and removes the container (`-KeepDb` leaves it running). Install the requirements first: `pip install -r Flask_server\requirements.txt`.
+On Windows, run `.\run_flask_tests.ps1` from the repository root. Only Docker Desktop is needed: the script starts a `postgres:18-alpine` container on a private Docker network, runs pytest in a `python:3.10-slim` container (the same Python as `Flask_Dockerfile`) with the repository mounted and the requirements installed inside it, then removes the Postgres container and the network. Nothing is installed on the host; pip downloads are cached in the `cubedraft-flask-pip-cache` Docker volume. Options: `-PytestArgs '-k routes -x'` passes arguments to pytest, `-KeepDb` leaves Postgres running on `127.0.0.1:55432`, and `-PythonExe <path>` runs pytest with a Python you already set up (such as a virtualenv) instead of the container.
 
 Elsewhere, start any local Postgres on port 55432 and run `python -m pytest Tests` in `Flask_server`.
 
