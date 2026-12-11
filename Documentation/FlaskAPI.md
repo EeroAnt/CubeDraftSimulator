@@ -83,6 +83,17 @@ Serves as the backend interface for managing draft setup and handling draft data
 - The finished setup (or the `Setup Failed` result) is written to `templates/draft<identifier>.json`, then read back and returned by the route
 - DB connection settings come from environment variables; see [PostgreSQL.md](./PostgreSQL.md)
 
+## Testing
+Integration tests in `Flask_server/Tests/` run against a throwaway PostgreSQL, never the real database:
+
+- `Tests/conftest.py` creates a fresh `cubedraft_test_*` database, loads `schema.sql` from the repository root, seeds a small made-up cube (`Tests/support/seed.py`) and drops the database when the run ends. Tables the API writes to are emptied after each test.
+- The tests connect with `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` and `TEST_DB_PASSWORD` (defaults `127.0.0.1`, `55432`, `postgres`, `postgres`), separate from the app's `DB_*` variables. Non-local hosts are refused unless `TEST_DB_ALLOW_REMOTE=1`. If no server is reachable the tests are skipped.
+- They cover pool generation, draft setup, the draft setup route, `POST /draftdata`, and that `table_generation_queries.py` matches `schema.sql`.
+
+On Windows, run `.\run_flask_tests.ps1` from the repository root. It starts a `postgres:18-alpine` container in Docker, runs pytest in `Flask_server`, and removes the container (`-KeepDb` leaves it running). Install the requirements first: `pip install -r Flask_server\requirements.txt`.
+
+Elsewhere, start any local Postgres on port 55432 and run `python -m pytest Tests` in `Flask_server`.
+
 ## Notes
 - Currently deployed as one of the three containers in the Azure Container Instance, served by gunicorn (2 workers, 120 s timeout) on port 5002
 - The API is designed for internal use by the draft app backend and is not publicly documented or authenticated

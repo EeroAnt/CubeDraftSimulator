@@ -29,11 +29,13 @@ More detail: `Documentation/TechnicalOverview.md`, `Documentation/Backend.md`, `
 - Agent sandboxes are Linux; run tools directly there:
   - Frontend: `cd Simulator && npm ci && npm run lint && npm run build`
   - Server: `cd Server && npm ci && npm test` *(no test runner yet; adding one is planned)*
-  - Flask: `cd Flask_server && pip install -r requirements.txt && python -m pytest Tests` *(current tests need a live DB and are stale; see below)*
+  - Flask: `cd Flask_server && pip install -r requirements.txt && python -m pytest Tests` *(needs a throwaway Postgres; see below)*
 
 ## Testing status
 
-- `Flask_server/Tests/` tests call `generate_pools(specs)`, but the function is now `generate_pools(specs, cur, conn)`, and they require a live PostgreSQL. Treat them as broken until fixed.
+- `Flask_server/Tests/` are integration tests against a throwaway PostgreSQL. `Tests/conftest.py` creates a fresh `cubedraft_test_*` database, loads the repo's `schema.sql` and a small made-up cube (`Tests/support/seed.py`, never production data), and drops it afterwards. Connection comes from `TEST_DB_HOST`/`TEST_DB_PORT`/`TEST_DB_USER`/`TEST_DB_PASSWORD` (default `127.0.0.1:55432`, `postgres`/`postgres`); non-local hosts are refused unless `TEST_DB_ALLOW_REMOTE=1`. Without a reachable server the tests are skipped.
+  - Windows: `.\run_flask_tests.ps1` starts a Postgres container in Docker, runs the tests, and removes it.
+  - Linux sandbox: start a local Postgres on port 55432 (e.g. `initdb` + `pg_ctl` from `/usr/lib/postgresql/*/bin`, or `docker run -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=postgres postgres:18-alpine`), then run pytest.
 - `Server/` and `Simulator/` have no tests.
 - Preferred direction: Vitest for both Node and React code; pure logic first (`Server/service/Utils.js`, `DraftFunctions.js`, `DraftSetup.js`), then multi-client WebSocket integration tests with mocked Flask and AI calls.
 - `Server/index.js` starts the server on import. Integration tests will need it refactored to export a start function. Keep that refactor small and behaviour-preserving.
@@ -45,4 +47,5 @@ More detail: `Documentation/TechnicalOverview.md`, `Documentation/Backend.md`, `
 - Never commit secrets or `.env` files. Use placeholder values in examples and tests.
 - Keep changes focused on the task. No drive-by refactors or reformatting of unrelated files.
 - Don't change the WebSocket message format without updating both the frontend and the server in the same PR.
+- Keep docs in step with code: when a change affects behaviour, setup, configuration, schema or anything described in `Documentation/`, `CLAUDE.md` or a README, update those docs in the same PR. Don't leave docs for a follow-up.
 - In the PR description, say what changed, how you tested it, and anything you couldn't test (e.g. because it needs the DB).

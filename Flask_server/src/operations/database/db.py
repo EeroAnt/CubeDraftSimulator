@@ -12,7 +12,7 @@ def connect_to_db():
     user=getenv("DB_USER"),
 		password=getenv("DB_PASSWORD"), 
 		database=getenv("DB_NAME"),
-    sslmode="require",
+    sslmode=getenv("DB_SSLMODE", "require"),
   )
 	
   cur = conn.cursor()
