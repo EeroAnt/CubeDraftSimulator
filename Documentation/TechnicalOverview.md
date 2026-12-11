@@ -68,6 +68,17 @@ Terraform is run locally and manages:
 
 Environment variables and secrets are injected via Terraform from local `.tfvars` files (not committed). AI foundry endpoints and keys are pulled dynamically using data sources.
 
+### CI (tests)
+
+`.github/workflows/tests.yml` runs on every pull request, on pushes to `main`, and by hand (`workflow_dispatch`). It has two jobs, and both should be required checks for merging into `main` (set in the repository's branch protection or ruleset for `main`):
+
+| Job (check name) | What it runs |
+|---|---|
+| `Flask integration tests` | `python -m pytest Tests` in `Flask_server/` on Python 3.10, against a throwaway `postgres:18-alpine` service container. The tests build their database from `schema.sql` with made-up seed data. `TEST_DB_REQUIRED=1` makes them fail, not skip, if Postgres is unreachable. |
+| `Server integration tests` | `npm ci && npm test` in `Server/` on Node 22 (Vitest 5 needs Node 22.12+; the server image itself still runs Node 20). Flask is faked and AI calls are mocked. |
+
+The workflow uses no secrets and never touches the production database or AI endpoints. The frontend (`Simulator/`) has no tests yet and is not checked in CI.
+
 ### CD Pipeline
 
 The draft simulator has a GitHub Actions pipeline (`.github/workflows/deploy_prod.yml`) that triggers on pushes to the `release` branch when changes occur in:

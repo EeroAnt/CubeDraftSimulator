@@ -39,10 +39,11 @@ More detail: `Documentation/TechnicalOverview.md`, `Documentation/Backend.md`, `
 - `Server/` has Vitest integration tests in `Server/tests/`: the real server over WebSockets, with a fake Flask HTTP API and mocked AI calls. `Simulator/` has no tests.
 - Preferred direction: Vitest for both Node and React code; pure logic first (`Server/service/Utils.js`, `DraftFunctions.js`, `DraftSetup.js`), then multi-client WebSocket integration tests with mocked Flask and AI calls.
 - `Server/index.js` starts the server on import; tests use `startServer()` from `Server/service/StartServer.js` instead.
+- CI: `.github/workflows/tests.yml` runs both suites (`Flask integration tests`, `Server integration tests`) on every PR and on pushes to `main`, with a Postgres service container and no secrets. They are meant to be required checks for merging to `main`. Keep the workflow in step when test setup changes (new env vars, Python/Node versions, new suites). The server tests need Node 22.12+.
 
 ## Rules
 
-- Work on a feature branch and open a PR against `main`. Never push to `main` or `release`.
+- Work on a feature branch and open a PR against `main`. Never push to `main` or `release`. Both CI test jobs must pass before merging.
 - **`release` deploys to production** (`.github/workflows/deploy_prod.yml`). Don't modify deploy workflows, Dockerfiles, `deploy-aci.yaml` or `terraform/` unless the task asks for it, and call it out in the PR if you do.
 - Never commit secrets or `.env` files. Use placeholder values in examples and tests.
 - Keep changes focused on the task. No drive-by refactors or reformatting of unrelated files.
