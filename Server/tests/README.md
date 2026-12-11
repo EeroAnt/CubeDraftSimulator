@@ -1,7 +1,9 @@
 # Server tests
 
 Run them with `npm test` from `Server/` (`npm run test:watch` to keep them
-running). No database, Flask server or AI keys are needed.
+running). No database, Flask server or AI keys are needed. Vitest 5 needs
+Node 22.12 or later. CI runs these tests on every pull request
+(`.github/workflows/tests.yml`).
 
 ## How it works
 

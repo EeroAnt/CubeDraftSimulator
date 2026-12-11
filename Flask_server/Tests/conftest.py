@@ -29,10 +29,15 @@ def db_settings():
 	try:
 		testdb.connect(settings, os.environ.get("TEST_DB_ADMIN_DB", "postgres")).close()
 	except psycopg2.OperationalError as e:
-		pytest.skip(
+		message = (
 			f"No throwaway Postgres at {settings['host']}:{settings['port']} ({str(e).strip()}). "
 			"Start one with run_flask_tests.ps1, or set TEST_DB_HOST/TEST_DB_PORT/TEST_DB_USER/TEST_DB_PASSWORD."
 		)
+		# CI sets TEST_DB_REQUIRED=1, so a missing database fails the run instead
+		# of skipping every test and passing.
+		if os.environ.get("TEST_DB_REQUIRED") == "1":
+			pytest.fail(message, pytrace=False)
+		pytest.skip(message)
 	return settings
 
 

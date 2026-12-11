@@ -513,4 +513,4 @@ NPC seats also carry AI-only fields such as `tags`, `game_plans`, `past_game_pla
 - Pack shuffling before picks prevents timing-based information leakage
 - Canal Dredger is a special MTG card (ID 1887) that receives the last card from each pack
 - NPC behaviour (`NPC.js`, `NPCResults.js`, `AI/`) is documented in [AI.md](./AI.md)
-- There are no automated tests for the server yet (`npm test` is a placeholder)
+- Integration tests run the real server over WebSockets with a fake Flask API and mocked AI calls (`npm test` in `Server/`, see `Server/tests/README.md`). CI runs them on every pull request

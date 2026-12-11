@@ -87,12 +87,14 @@ Serves as the backend interface for managing draft setup and handling draft data
 Integration tests in `Flask_server/Tests/` run against a throwaway PostgreSQL, never the real database:
 
 - `Tests/conftest.py` creates a fresh `cubedraft_test_*` database, loads `schema.sql` from the repository root, seeds a small made-up cube (`Tests/support/seed.py`) and drops the database when the run ends. Tables the API writes to are emptied after each test.
-- The tests connect with `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` and `TEST_DB_PASSWORD` (defaults `127.0.0.1`, `55432`, `postgres`, `postgres`), separate from the app's `DB_*` variables. Non-local hosts are refused unless `TEST_DB_ALLOW_REMOTE=1`. If no server is reachable the tests are skipped.
+- The tests connect with `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` and `TEST_DB_PASSWORD` (defaults `127.0.0.1`, `55432`, `postgres`, `postgres`), separate from the app's `DB_*` variables. Non-local hosts are refused unless `TEST_DB_ALLOW_REMOTE=1`. If no server is reachable the tests are skipped, unless `TEST_DB_REQUIRED=1` is set (CI sets it), in which case they fail.
 - They cover pool generation, draft setup, the draft setup route, `POST /draftdata`, and that `table_generation_queries.py` matches `schema.sql`.
 
 On Windows, run `.\run_flask_tests.ps1` from the repository root. Only Docker Desktop is needed: the script starts a `postgres:18-alpine` container on a private Docker network, runs pytest in a `python:3.10-slim` container (the same Python as `Flask_Dockerfile`) with the repository mounted and the requirements installed inside it, then removes the Postgres container and the network. Nothing is installed on the host; pip downloads are cached in the `cubedraft-flask-pip-cache` Docker volume. Options: `-PytestArgs '-k routes -x'` passes arguments to pytest, `-KeepDb` leaves Postgres running on `127.0.0.1:55432`, and `-PythonExe <path>` runs pytest with a Python you already set up (such as a virtualenv) instead of the container.
 
 Elsewhere, start any local Postgres on port 55432 and run `python -m pytest Tests` in `Flask_server`.
+
+In CI, the `Flask integration tests` job of `.github/workflows/tests.yml` runs the same tests on Python 3.10 against a `postgres:18-alpine` service container; see [TechnicalOverview.md](./TechnicalOverview.md#ci-tests).
 
 ## Notes
 - Currently deployed as one of the three containers in the Azure Container Instance, served by gunicorn (2 workers, 120 s timeout) on port 5002
