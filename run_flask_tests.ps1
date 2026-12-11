@@ -28,9 +28,17 @@ $containerName = "cubedraft-flask-testdb"
 # Placeholder password for a local, throwaway container only.
 $dbPassword = "postgres"
 
+# Returns "running", "stopped" or "missing". Uses docker inspect, which is exact,
+# rather than parsing a docker ps name filter.
+function Get-TestDbState {
+  $state = docker inspect --format "{{.State.Running}}" $containerName 2>$null
+  if ($LASTEXITCODE -ne 0) { return "missing" }
+  if ("$state".Trim() -eq "true") { return "running" }
+  return "stopped"
+}
+
 function Remove-TestDb {
-  $existing = docker ps -a --filter "name=^$containerName$" --format "{{.Names}}"
-  if ($existing) {
+  if ((Get-TestDbState) -ne "missing") {
     docker rm -f $containerName | Out-Null
   }
 }
@@ -39,8 +47,7 @@ $started = $false
 $exitCode = 1
 Push-Location (Join-Path $PSScriptRoot "Flask_server")
 try {
-  $running = docker ps --filter "name=^$containerName$" --format "{{.Names}}"
-  if (-not $running) {
+  if ((Get-TestDbState) -ne "running") {
     Remove-TestDb
     Write-Host "Starting throwaway Postgres ($Image) on port $Port..."
     docker run -d --name $containerName -e "POSTGRES_PASSWORD=$dbPassword" -p "127.0.0.1:${Port}:5432" $Image | Out-Null
@@ -52,6 +59,10 @@ try {
 
   $ready = $false
   for ($i = 0; $i -lt 30; $i++) {
+    if ((Get-TestDbState) -ne "running") {
+      docker logs $containerName
+      throw "Container $containerName is not running. See its log above."
+    }
     docker exec $containerName pg_isready -U postgres -h 127.0.0.1 | Out-Null
     if ($LASTEXITCODE -eq 0) { $ready = $true; break }
     Start-Sleep -Seconds 1
