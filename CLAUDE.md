@@ -39,7 +39,7 @@ More detail: `Documentation/TechnicalOverview.md`, `Documentation/Backend.md`, `
 - `Server/` has Vitest integration tests in `Server/tests/`: the real server over WebSockets, with a fake Flask HTTP API and mocked AI calls. `Simulator/` has no tests.
 - Preferred direction: Vitest for both Node and React code; pure logic first (`Server/service/Utils.js`, `DraftFunctions.js`, `DraftSetup.js`), then multi-client WebSocket integration tests with mocked Flask and AI calls.
 - `Server/index.js` starts the server on import; tests use `startServer()` from `Server/service/StartServer.js` instead.
-- CI: `.github/workflows/tests.yml` runs both suites (`Flask integration tests`, `Server integration tests`) on every PR and on pushes to `main`, with a Postgres service container and no secrets. They are meant to be required checks for merging to `main`. Keep the workflow in step when test setup changes (new env vars, Python/Node versions, new suites). The server tests need Node 22.12+.
+- CI: `.github/workflows/tests.yml` runs both suites (`Flask integration tests`, `Server integration tests`) on every PR (into `main`, `release` or any other branch; no push trigger, since both branches only change through PRs), with a Postgres service container and no secrets. They are meant to be required checks for merging to `main`. Keep the workflow in step when test setup changes (new env vars, Python/Node versions, new suites). The server tests need Node 22.12+.
 
 ## Rules
 

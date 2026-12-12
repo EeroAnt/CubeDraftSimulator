@@ -1,6 +1,9 @@
-# Runs the Flask and game server integration tests on every pull request and on
-# pushes to main. Make the two jobs required checks on main (branch protection)
-# so a PR can only merge when both pass.
+# Runs the Flask and game server integration tests on every pull request (into
+# any branch, so PRs into main and release both run them) and by hand. There is
+# no push trigger: main and release only change through pull requests, and
+# branch protection requires branches to be up to date, so a merge commit has
+# already been tested. The two jobs are required checks on main (branch
+# protection), so a PR can only merge when both pass.
 #
 # No secrets are used. The Flask tests run against a throwaway Postgres service
 # container built from schema.sql with made-up seed data; the server tests use
@@ -9,9 +12,6 @@ name: Tests
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
