@@ -9,7 +9,7 @@ Thanks to [Samuli Tuomainen](https://samulituomainen.wixsite.com/portfolio) for 
 
 Playing our MTG Commander Cube is one of my favorite things, but setting up the draft takes hours. The drafting itself can take another four, and then everyone still has to build their decks. If we're lucky, we get to play a single round before the day is over.
 
-Another challenge is managing our 2000+ card cube. Refining it is cumbersome, and making cuts — despite being beneficial for the cube's health — is difficult.
+Another challenge is managing our 3000+ card cube. Refining it is cumbersome, and making cuts — despite being beneficial for the cube's health — is difficult.
 
 ### The Solution
 
@@ -29,10 +29,13 @@ Version 1.2.1 is live. [The analytics page](https://cubestats.azurewebsites.net/
 - Option to choose from 3 different partner rules 
 - Optional commander packs at the start
 - Automatic pack generation and seat assignment
+- Simulation mode: a draft can run with only NPC drafters, and NPCs take over seats that humans leave mid-draft
+- Lobby owner can export the generated draft setup as JSON
 
 **Drafting**
 - Real-time synchronization between players
 - Pack queue visualization
+- Tag cards as you pick them
 - AI-powered NPC drafters for solo or incomplete pods
 
 **Deckbuilding**

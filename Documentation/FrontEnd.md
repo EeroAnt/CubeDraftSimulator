@@ -63,6 +63,7 @@ src/
 │   ├── Buttons/          # Reusable button components
 │   ├── Forms/            # Input forms and parameter controls
 │   ├── CardImage/        # Card image display with flip support
+│   ├── Tags/             # Tag picker (TagControls) and tag message hook (useTagActions)
 │   └── index.js          # Component exports
 ├── Hooks/
 │   ├── useGameState.jsx  # Central state management hook
@@ -104,6 +105,8 @@ Consumes `useGameState()` and conditionally renders the appropriate view based o
 | `"Post Draft"` | `<PostDraft />` | Deckbuilding and export |
 | `"Waiting"` | `<WaitingRoom />` | Server response pending |
 
+`useGameState` can also set `mode` to `"DeckBuilder"` (on an `End Draft` message), but `App.jsx` renders nothing for it. The server never sends `End Draft` at the moment, so this doesn't happen in practice.
+
 All game state is passed as props via spread operator: `<Home {...gameState} />`
 
 ---
@@ -132,7 +135,9 @@ The application's "engine" — a custom React hook that manages all state, WebSo
 | `round` | number | Current draft round (0 = commanders) |
 | `pack` | array | Cards in current pack |
 | `queues` | array | All players' pack queue status |
-| `canalDredger` | string | "T" if player gives last cards to Dredger holder |
+| `canalDredger` | string | "T" if player gives last cards to Dredger holder, else "F" |
+| `partnerRules` | number | Partner rule of the draft (0, 1 or 2); chosen in Create, then taken from `DraftState` |
+| `playerTags` | array | Tags the player has created |
 
 **Deck State:**
 | State | Type | Purpose |
@@ -162,6 +167,11 @@ The application's "engine" — a custom React hook that manages all state, WebSo
 | `curveOfMain` | array | Mana curve of main deck |
 | `curveOfDisplayed` | array | Mana curve of filtered view |
 | `maxManaValue` | number | Highest mana value in pool |
+
+**Other:**
+| State | Type | Purpose |
+|-------|------|---------|
+| `wizardSelection` | number | Which waiting wizard (1–3) to show |
 
 **Lobby State:**
 | State | Type | Purpose |
@@ -194,7 +204,9 @@ const connection = useWebSocket(import.meta.env.VITE_REACT_APP_WS_URL, {
 5. Deep-sanitize all string values
 6. Push to message queue
 7. Process queue sequentially
-8. Send acknowledgment back to server
+8. Send an `Ack` with the message's `ackToken` back to the server
+
+Incoming messages are JSON `{"message": "<encrypted base64>"}`; outgoing messages are sent as the bare encrypted string.
 
 **Reconnection Logic:**
 On WebSocket open, `reconnect()` determines session state from URL params:
@@ -212,26 +224,38 @@ State is persisted to URL search params for refresh/reconnection:
 | Home | `u` (username), `d` (token), `h` (homeMode) |
 | Lobby | `u`, `d`, `n` (players), `p` (in lobby), `s` (seat), `o` (owner) |
 | Draft | `u`, `d`, `s`, `r` (round), `o`, `cd` (canal dredger), `m` |
-| Post Draft | `u`, `d`, `s`, `o`, `m` |
+| Post Draft | `u`, `d`, `s`, `o`, `m` (set to `Waiting`, so a refresh goes through the Waiting view until the server resends the cards) |
 
 #### Message Handling
 
-The `useEffect` on `decryptedMessage` routes responses by mode and message type:
+The `useEffect` on `decryptedMessage` routes responses by mode and message type.
+
+**Any mode:**
+- `ackToken` present → Send `Ack`
+- `status: "No Draft"` → Alert and go to Home
+- `type: "Deckbuilding"` → Go to Waiting (rejoining a draft in the deckbuilding phase)
 
 **Home Mode:**
-- `drafts` array → Updates available drafts (Join view)
+- `drafts` array → Updates available drafts (Join view; `null` entries and empty lobbies are filtered out)
+- `Playerlist` or `Setup OK` → Transition to Lobby (Create view)
+- `Setup Failed` → Alert and reset
+
+**Waiting Mode:**
 - `Playerlist` or `Setup OK` → Transition to Lobby
 - `Setup Failed` → Alert and reset
+- `Picked Cards` → Sync deck state, then go to Post Draft
 
 **Lobby Mode:**
 - `players` object → Update player list, check for NPCs
+- `Exported Draft` → Download the draft as `draft-export.json`
 - `Start Draft` → Transition to Draft
-- `Lobby Full` / `Draft Already Started` → Show error state
+- `Lobby Full` / `Draft Already Started` / any other non-OK status → Show error state
 
 **Draft Mode:**
-- `DraftState` → Update pack, queues, deck zones, round
+- `DraftState` → Update pack, queues, deck zones, round, seat token, partner rules, tags
+- `Picked Cards` → Sync deck state
 - `Post Draft` → Transition to PostDraft
-- `End Draft` → Transition to DeckBuilder
+- `End Draft` → Set mode to DeckBuilder (see App.jsx note)
 
 **Post Draft / DeckBuilder:**
 - `Picked Cards` → Sync deck state
@@ -309,12 +333,18 @@ Constructs and sends the `Create Lobby` message with all configuration parameter
 - `token`, `player_count`, `number_of_rounds`
 - `multi_ratio`, `generic_ratio`, `colorless_ratio`, `land_ratio`
 - `commander_pack_included`
+- `partner_rules` (0, 1 or 2)
+- `allow_npc_only` (simulation mode: the draft keeps running without humans)
 
 Sets mode to "Waiting" while server processes.
 
 ### GetSeatToken.jsx
 
 Requests seat token from server (used for reconnection persistence).
+
+### Packs.jsx
+
+Unused legacy axios call to `http://localhost:3001/player`. Still exported from `Services/index.js`.
 
 ---
 
@@ -323,7 +353,7 @@ Requests seat token from server (used for reconnection persistence).
 ### Buttons.jsx
 
 **`Button`** — Standard clickable button with customizable className
-**`FormSubmitButton`** — Submit button for forms
+**`FormSubmitButton`** — Submit button for forms (not used anywhere)
 
 ### CardImage.jsx
 
@@ -337,7 +367,7 @@ Requests seat token from server (used for reconnection persistence).
 ### Forms.jsx
 
 **`Form`** — Text input with submit (used for login)
-- Strips non-alphanumeric characters
+- Strips everything except letters, digits and spaces
 - 16 character limit
 
 **`DraftParametersForm`** — Numeric input for draft configuration
@@ -367,10 +397,24 @@ Persistent sidebar showing:
 - Scrollable card list (main or side)
 - Card count with color identity symbols
 
+- Tags of the last clicked card, each with a remove button (sends `Remove Tag`)
+
 **Commander Validation:**
 - Must be Legendary Creature OR have "can be your commander" text
-- Max 2 commanders
-- Partner rule: both must have ≤2 colors and neither can be a God
+- Max 2 commanders, one at a time
+- Second commander must satisfy the draft's partner rule:
+
+| `partnerRules` | Rule |
+|----------------|------|
+| 0 | Both have at most 2 colors and neither is a God |
+| 1 | Neither is a God and the combined identity is at most 4 colors |
+| 2 | Any two legends |
+
+### Tags
+
+**`TagControls`** — Picker for choosing existing tags or typing new ones; used when picking with tags and when tagging cards in the deckbuilder.
+
+**`useTagActions(connection, token, selectedCards, setSelectedCards)`** — Returns `tagSelectedCards(tags)` (sends `Tag`) and `removeTagFromCard(cardId, tag)` (sends `Remove Tag`).
 
 ---
 
@@ -398,3 +442,4 @@ For detailed documentation of each view's components and interactions, see:
 - Wizard images provide visual feedback during wait states
 - Canal Dredger handling is threaded throughout Draft components
 - Color identity computation follows MTG Commander rules
+- There are no automated tests for the frontend yet; `npm run lint` and `npm run build` are the available checks

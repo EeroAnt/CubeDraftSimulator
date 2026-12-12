@@ -29,7 +29,7 @@ Routes to sub-views based on `homeMode` state. Displays contextual wizard images
 Initial screen for entering username.
 
 **Components:**
-- Text input form (max 16 chars, alphanumeric only)
+- Text input form (max 16 chars; letters, digits and spaces only)
 - Submit button
 
 **Flow:**
@@ -53,19 +53,23 @@ Draft configuration form for the host.
 
 | Parameter | Default | Range | Description |
 |-----------|---------|-------|-------------|
-| Number of players | 1 | 0-10 | Target player count |
+| Partner rules | 0 | 0-2 | Dropdown: "2 Color legends have partner, no gods" / "Can partner up to 4 colors, no gods" / "Every legend has partner" |
+| Number of players | 1 | 0-10 | Target player count (the Flask API only accepts 1-9) |
 | Number of rounds | 8 | 0-10 | Draft rounds |
 | Ratio of multicolor pool | 3 | 0-10 | Cards from multicolor pool per structured pack |
 | Ratio of generic pool | 2 | 0-10 | Cards from each monocolor pool |
 | Ratio of colorless pool | 3 | 0-10 | Cards from colorless pool |
 | Ratio of land pool | 2 | 0-10 | Cards from land pool |
 | Commander pack included | false | — | Include 5-card commander packs |
+| No human players (simulation) | false | — | Sends `allow_npc_only`: the draft keeps running with only NPCs, and NPCs take over seats that humans leave mid-draft |
+
+The ranges are only the number inputs' `min`/`max` attributes; values are not otherwise validated in the frontend.
 
 **Flow:**
 1. User configures parameters
-2. On submit:
+2. On submit ("init draft"):
    - Sets owner flag to "T"
-   - Generates 4-character random token
+   - Generates 4-character random token (lowercase letters and digits)
    - Sends `Create Lobby` message via `setupDraft()`
    - Sets mode to "Waiting"
 
@@ -110,11 +114,13 @@ Main lobby view for waiting players.
 
 **Owner View (owner === "T"):**
 - Draft token display
-- Player count: `{current} / {max}`
-- "Add NPC" button (always visible when not full)
-- "Remove NPC" button (visible only if NPCs present)
-- Player list
-- "Start Draft" button (visible when lobby full)
+- While the lobby is not full:
+  - Player count: `{current} / {max}`
+  - "Add NPC" button
+  - "Remove NPC" button (visible only if NPCs present)
+  - "Export Draft" button: downloads the full draft setup (all seats and packs) as `draft-export.json`
+  - Player list
+- When the lobby is full: player list and "Start Draft" button
 
 **Non-Owner View:**
 - Draft token display
@@ -127,6 +133,9 @@ const addNPC = () => {
 }
 const removeNPC = () => {
   sendMessage(connection, { type: "Remove NPC", token })
+}
+const exportDraft = () => {
+  sendMessage(connection, { type: "Export Draft", token })
 }
 ```
 
@@ -153,7 +162,8 @@ Manages three distinct sub-views:
 | State | Purpose |
 |-------|---------|
 | `pick` | Currently selected card ID for picking |
-| `statsButton` | Whether to show deckbuilder toggle (requires 5+ cards) |
+| `statsButton` | Whether to show deckbuilder toggle (requires more than 5 cards) |
+| `tagFlow` | Tag picker state when picking with tags (`step`: `idle` / `enterTag`, target `zone`) |
 
 **Effects:**
 - Requests seat token if missing on mount
@@ -177,23 +187,25 @@ Displayed when `pack.length > 0` and `showDeckbuilder === false`.
 
 Normal case (not Canal Dredger or pack has >1 card):
 - "Pick to main" → `confirmPick("main")`
+- "Pick to main with tags" → opens `TagControls`, then `confirmPick("main", tags)`
 - "Pick to side" → `confirmPick("side")`
+- "Pick to side with tags" → opens `TagControls`, then `confirmPick("side", tags)`
 
 Canal Dredger case (holder receives last cards, pack has 1 card):
 - "Give" → `giveAway()` — sends card to Dredger holder
 
 ```javascript
-const confirmPick = (target) => {
-  if (pick) {
-    sendMessage(connection, {
-      type: "Pick",
-      card: pick,
-      zone: target,
-      token
-    })
-    setPick(0)
-    setPack([])
-  }
+const confirmPick = (target, tags = tagFlow.tags) => {
+  sendMessage(connection, {
+    type: "Pick",
+    card: pick,
+    zone: target,
+    tags,
+    token
+  })
+  setPick(0)
+  setPack([])
+  setTagFlow({ step: 'idle', tags: [] })
 }
 
 const giveAway = () => {
@@ -318,6 +330,7 @@ Persistent sidebar present in Draft and PostDraft views.
 ```
 ┌──────────────────┐
 │   [Card Image]   │  ← Last clicked card preview
+│ tag ✕  tag ✕     │  ← Tags of that card, each removable
 ├──────────────────┤
 │ [Show Side/Main] │
 │ [Move to ...]    │
@@ -351,7 +364,7 @@ const appointCommander = () => {
   // - Max 2 commanders not exceeded
   // - Single card selected
   // - Is Legendary Creature OR has "can be your commander"
-  // - Partner rule: both ≤2 colors, neither is God
+  // - Partner rule of the draft (partnerRules 0, 1 or 2)
   
   sendMessage(connection, {
     type: "Set Commander",
@@ -393,7 +406,7 @@ Card display grid with filtering and mana curve visualization. Used in both Draf
 
 **Layout:**
 
-![DeckBuilder](./DeckBuilderView.PNG)
+![DeckBuilder](./DeckbuilderView.PNG)
 
 **Props:**
 | Prop | Purpose |
@@ -407,6 +420,14 @@ Card display grid with filtering and mana curve visualization. Used in both Draf
 | `curveOfMain`, `curveOfDisplayed` | Mana curve data |
 | `maxManaValue` | Chart scale |
 | `showDeckbuilder` | Triggers re-filter on toggle |
+| `playerTags`, `tagSelectedCards` | Tag list and tagging action |
+
+#### Tagging
+
+- "Tag selected (n)" opens `TagControls` and tags all selected cards (sends `Tag`)
+- "Clear selected" clears the selection
+- "Show tags" / "Show types" switches the filter row between type filters and tag filters
+- Tag filters show `{inDeck}/{inPool}` counts like type filters; clicking one sets `typeFilter` to `["Tag", tag]`
 
 #### Color Filtering
 
@@ -541,7 +562,7 @@ Displays filtered cards as full images in a 5-column grid.
 When filters are applied, the effect chain is:
 
 1. Start with `main + commanders` (if showMain) or `side`
-2. Apply type filter (Pos or Neg)
+2. Apply type filter (Pos or Neg) or tag filter
 3. Apply color inclusion filter (show only matching)
 4. Apply color exclusion filter (hide matching)
 5. Result stored in `cardsToDisplay`
@@ -573,6 +594,7 @@ useEffect(() => {
   
   setCardsToDisplay(temp)
 }, [main, side, commanders, typeFilter, showDeckbuilder, colorFilterPos, colorFilterNeg, showMain])
+```
 
 ---
 
@@ -586,10 +608,7 @@ Simple loading state while awaiting server response.
 - "Waiting for server response" message
 - Cancel button → returns to Home
 
-Used during draft setup while Flask API processes the configuration.
-
-
-```
+Used during draft setup while Flask API processes the configuration, and when rejoining or refreshing a draft that is already in deckbuilding (until the server resends the cards).
 
 ## Component Hierarchy Summary
 
@@ -602,18 +621,20 @@ App
 │   └── JoinDraft
 ├── Lobby
 │   ├── LobbySuccess
-│   ├── LobbyFailed
-│   ├── LobbyFull
+│   ├── LobbyFailed (also used for the LobbyFull state)
 │   └── DraftStarted
 ├── Draft
 │   ├── DraftNavbar
 │   ├── SideBar
 │   ├── DeckBuilder (when showDeckbuilder)
+│   │   └── TagControls
 │   └── Pack Grid (when !showDeckbuilder)
+│       └── TagControls (when picking with tags)
 ├── PostDraft
 │   ├── PostDraftNavBar
 │   ├── SideBar
 │   └── DeckBuilder
+│       └── TagControls
 └── WaitingRoom
 ```
 
