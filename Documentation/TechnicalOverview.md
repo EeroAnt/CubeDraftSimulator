@@ -70,7 +70,7 @@ Environment variables and secrets are injected via Terraform from local `.tfvars
 
 ### CI (tests)
 
-`.github/workflows/tests.yml` runs on every pull request, on pushes to `main`, and by hand (`workflow_dispatch`). It has two jobs, and both should be required checks for merging into `main` (set in the repository's branch protection or ruleset for `main`):
+`.github/workflows/tests.yml` runs on every pull request (whatever the target branch, so PRs into both `main` and `release` run it) and by hand (`workflow_dispatch`). It has no push trigger: `main` and `release` only change through pull requests, and branch protection requires PR branches to be up to date, so a merge has already been tested. It has two jobs, and both should be required checks for merging into `main` (set in the repository's branch protection or ruleset for `main`):
 
 | Job (check name) | What it runs |
 |---|---|
