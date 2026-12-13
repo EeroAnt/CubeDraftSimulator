@@ -66,7 +66,8 @@ Serves as the backend interface for managing draft setup and handling draft data
   - Always inserts every player's pool into `drafts`
   - Inserts `packs` into `picked_commander_packs` (5-card packs) or `picked_packs` (all others) only when `draftDataDecision` is true
   - Commits each row separately; failed rows are logged and skipped
-- Always returns the string `"success"`, even if some or all inserts failed
+- Returns `503` with `"database unavailable"` when it can't connect to the database. Nothing is written in that case, and the game server sends the same data again (see `sendDraftData` in `Backend.md`)
+- Otherwise returns the string `"success"`, even if some or all inserts failed
 - The route also accepts `GET`, but it expects a JSON body either way
 - Planned improvements:
   - Return more detailed information, such as:

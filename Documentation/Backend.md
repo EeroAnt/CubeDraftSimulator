@@ -258,7 +258,10 @@ Uses `axios` with the base URL from `FLASK_URL`.
 - If the HTTP call itself fails (e.g. Flask returns 400), logs the error and returns `undefined`
 
 **`sendDraftData(data)`**
-- Posts the output of `parseDraftData()` to `{FLASK_URL}/draftdata` (fire-and-forget)
+- Posts the output of `parseDraftData()` to `{FLASK_URL}/draftdata`; the message handler does not wait for it
+- If Flask can't be reached or answers 502/503/504 (Flask answers 503 when the database is down, e.g. while Postgres restarts), it tries again after 5, 10, 20, 30 and 60 seconds (`draftDataRetry.delaysMs`), about 2 minutes in total
+- Other errors (e.g. a 500) are not retried, since the rows may already be partly stored and a retry could store them twice
+- Resolves to `true` once Flask has the data, or `false` when it gives up; it then logs the full payload (`Unsent draft data: ...`) so the draft can be stored by hand
 
 ---
 

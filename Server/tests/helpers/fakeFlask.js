@@ -75,6 +75,9 @@ export async function startFakeFlask(options = {}) {
     commanderPackSize: 2,
     // token -> response body, for tests that need a custom answer
     overrides: {},
+    // Statuses to answer the next /draftdata POSTs with, one per request,
+    // before storing anything (e.g. [503] for a database that is down).
+    draftDataFailures: [],
     ...options,
   };
 
@@ -89,6 +92,9 @@ export async function startFakeFlask(options = {}) {
       };
 
       if (req.method === 'POST' && req.url === '/draftdata') {
+        if (config.draftDataFailures.length > 0) {
+          return reply(config.draftDataFailures.shift(), 'database unavailable');
+        }
         draftData.push(JSON.parse(body));
         return reply(200, { status: 'ok' });
       }

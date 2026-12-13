@@ -1,14 +1,26 @@
 from src.operations.database.db import connect_to_db, close_db
 from src.operations.database.queries.send_draft_data_queries import sending_packs_query, sending_commander_packs_query, sending_draft_query
+import psycopg2
+
+
+class DatabaseUnavailable(Exception):
+  """The database could not be reached, so nothing was written. Safe to retry."""
+
 
 def send_draft_data(data):
   conn = None
   cur = None
   failed_entries = []
 
+  # Connect before anything else: if this fails (e.g. Postgres is restarting),
+  # no rows were written and the caller can send the same data again.
   try:
-    
     cur, conn = connect_to_db()
+  except psycopg2.OperationalError as e:
+    print("Database unavailable: ", e)
+    raise DatabaseUnavailable(str(e)) from e
+
+  try:
     
     draft_data_decision = data.get("draftDataDecision", False)
 

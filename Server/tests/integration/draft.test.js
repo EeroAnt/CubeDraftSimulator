@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { startHarness, autoPick } from '../helpers/harness.js';
+import { draftDataRetry } from '../../service/DataBaseCommunications.js';
 
 let h;
 beforeAll(async () => { h = await startHarness({ packSize: 3 }); });
@@ -236,6 +237,26 @@ describe('deckbuilding', () => {
       expect(pool.seatToken).toBe(seatOf(token, pool.username).token);
     }
   });
+
+  it('sends the draft data again when the database is briefly down',
+    async () => {
+      const saved = draftDataRetry.delaysMs;
+      draftDataRetry.delaysMs = [50, 50, 50];
+      try {
+        const { players, token } = await draftToDeckbuilding(['xan', 'yul']);
+        h.flask.config.draftDataFailures = [503, 503];
+        const attempts = () => h.flask.requests
+          .filter(r => r.url === '/draftdata').length;
+        const before = attempts();
+        players[0].send({ type: 'Draft Data Decision', decision: true, token });
+
+        await expect.poll(() => h.flask.draftData.at(-1)?.pools[0].draftToken)
+          .toBe(token);
+        expect(attempts() - before).toBe(3);
+      } finally {
+        draftDataRetry.delaysMs = saved;
+      }
+    });
 
   it('keeps sending DraftState during deckbuilding', async () => {
     const { players } = await draftToDeckbuilding(['xia', 'yan']);
