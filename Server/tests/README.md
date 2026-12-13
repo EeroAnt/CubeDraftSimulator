@@ -12,7 +12,10 @@ Node 22.12 or later. CI runs these tests on every pull request
   points at the fake, so `DataBaseCommunications.js` and axios run as usual.
   The fake builds tables and packs in the same shape as
   `Flask_server/src/operations/draft/draft_setup.py` and records every
-  request, including the `/draftdata` POST.
+  request, including the `/draftdata` POST. Put statuses in
+  `flask.config.draftDataFailures` (e.g. `[503]`) to make the next
+  `/draftdata` POSTs fail, and shorten `draftDataRetry.delaysMs` from
+  `DataBaseCommunications.js` so the retries run quickly.
 - `helpers/testClient.js` is a WebSocket client that behaves like the
   frontend: it encrypts what it sends, decrypts what it gets and sends an
   `Ack` for every message (turn off `autoAck` to test retries). Pass

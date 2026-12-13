@@ -71,3 +71,16 @@ def test_duplicate_pick_is_skipped(client, db, card_ids):
 	data["pools"] = data["pools"][:1]
 	client.post("/draftdata", json=data)
 	assert rows(db, "SELECT count(*) FROM drafts") == [(1,)]
+
+
+def test_unreachable_database_returns_503_and_writes_nothing(client, db, card_ids, monkeypatch):
+	import psycopg2
+	from src.operations.database import send_draft_data as module
+
+	def refuse():
+		raise psycopg2.OperationalError("connection refused")
+
+	monkeypatch.setattr(module, "connect_to_db", refuse)
+	response = client.post("/draftdata", json=payload(card_ids))
+	assert response.status_code == 503
+	assert rows(db, "SELECT count(*) FROM drafts") == [(0,)]

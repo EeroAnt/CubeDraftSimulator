@@ -3,7 +3,7 @@ from flask import render_template, request
 from flask_restful import Api, Resource
 from src.operations.setup_server import setup
 from src.operations.error_handling.api_parameter_errors import api_parameter_errors
-from src.operations.database.send_draft_data import send_draft_data
+from src.operations.database.send_draft_data import send_draft_data, DatabaseUnavailable
 from math import ceil
 import json
 
@@ -15,7 +15,11 @@ def index():
 @app.route("/draftdata", methods=["POST", "GET"])
 def parse_draftdata():
 	data = request.get_json()
-	send_draft_data(data)
+	try:
+		send_draft_data(data)
+	except DatabaseUnavailable:
+		# Nothing was written; the game server retries on 503.
+		return "database unavailable", 503
 	return "success"
 	
 
