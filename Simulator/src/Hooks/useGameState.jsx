@@ -3,6 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import useWebSocket from 'react-use-websocket'
 import { decrypt, reconnect, sendMessage } from '../Services'
 
+// The server closes a connection with this code when the same tab has
+// connected again (see evictStaleEntries in Server/service/DraftSetup.js).
+const REPLACED_CLOSE_CODE = 4000
+
 export const useGameState = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState(() => searchParams.get("m") || "Home")
@@ -43,6 +47,8 @@ export const useGameState = () => {
   const [hasNPC, setHasNPC] = useState(false);
   const [partnerRules, setPartnerRules] = useState(0)
   const [playerTags, setPlayerTags] = useState([])
+  const [hasConnected, setHasConnected] = useState(false)
+  const [lastCloseCode, setLastCloseCode] = useState(null)
   // const [lastAcked, setLastAcked] = useState("")
 
   useEffect(() => {
@@ -280,13 +286,25 @@ export const useGameState = () => {
     share: true,
     onOpen: async () => {
       console.log("Connecting to:", import.meta.env.VITE_REACT_APP_WS_URL);
+      setHasConnected(true)
+      setLastCloseCode(null)
       const { message, newMode } = await reconnect(username, token, seatToken, setUsername, setToken, setSeatToken)
       sendMessage(connection, message)
       if (mode !== newMode) {
         setMode(newMode)
       }
     },
-    onClose: () => console.log('closed'),
+    onClose: (e) => {
+      console.log('closed', e.code)
+      setLastCloseCode(e.code)
+    },
+    // Reconnect after a dropped connection; onOpen then rejoins the lobby
+    // or seat from the URL, as a page reload would. Code 4000 means the
+    // server replaced this connection with a newer one from the same tab
+    // (or a duplicate of it), so reconnecting would only kick that one off.
+    shouldReconnect: (e) => e.code !== REPLACED_CLOSE_CODE,
+    reconnectAttempts: 50,
+    reconnectInterval: (attempt) => Math.min(1000 * 2 ** attempt, 10000),
     onError: (e) => console.log('error', e),
     onMessage: (e) => {
       const key = import.meta.env.VITE_MY_ENCRYPTION;
@@ -313,7 +331,13 @@ export const useGameState = () => {
     }
   })
 
+  // readyState 1 is OPEN. Only show a problem once we have been connected.
+  const connectionStatus = !hasConnected || connection.readyState === 1
+    ? "open"
+    : lastCloseCode === REPLACED_CLOSE_CODE ? "replaced" : "reconnecting"
+
   return {
+    connectionStatus,
     mode, setMode,
     homeMode, setHomeMode,
     numberOfPlayers, setNumberOfPlayers,

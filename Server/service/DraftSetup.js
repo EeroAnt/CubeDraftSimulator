@@ -1,4 +1,4 @@
-import { users, drafts, intervalIDs } from "./State.js";
+import { users, drafts, intervalIDs, connections } from "./State.js";
 import { getDraft } from "./DataBaseCommunications.js";
 import { queueMessage } from "./Messaging.js";
 import {
@@ -51,31 +51,67 @@ export async function createLobby(data, uuid) {
   }
 };
 
+// A browser tab sends the same clientId on every connection, so a player
+// who reloads (or whose connection dropped) comes back with a new uuid but
+// the same clientId. Their old entry may still be in the draft if the server
+// has not noticed that the old connection is dead; drop it so the player
+// isn't listed twice and doesn't take up a second place in the lobby.
+function evictStaleEntries(draft, uuid) {
+  const clientId = users[uuid]?.clientId;
+  if (!clientId) return;
+
+  const stale = draft.players.filter(player =>
+    !player.isNPC && player.uuid !== uuid && player.clientId === clientId);
+
+  stale.forEach(player => {
+    console.log(`Replacing stale connection ${player.uuid} in ${draft.token}`);
+    draft.players = draft.players.filter(p => p.uuid !== player.uuid);
+    if (player.seat && player.seat.player === player.uuid) {
+      player.seat.player = "";
+    }
+    // Detach it from the draft first, so that handleClose for the old
+    // connection doesn't touch the lobby or the seat again.
+    player.token = "";
+    player.seat = undefined;
+    // 4000 tells the browser not to reconnect: a newer connection from the
+    // same tab (or a duplicate of it) has taken over.
+    connections[player.uuid]?.close(4000, "Replaced by a newer connection");
+  });
+}
+
 export function joinLobby(data, uuid) {
 
-  if (Object.keys(drafts).includes(data.token) === false) {
+  const draft = drafts[data.token];
+
+  if (!draft) {
 
     const message = { status: 'No Draft Found With That Token' };
     queueMessage(uuid, message);
 
-  } else if (drafts[data.token].players.length >=
-    drafts[data.token].player_count) {
-
-    const message = { status: 'Lobby Full' };
-    queueMessage(uuid, message);
-
-  } else if (drafts[data.token].state === 'drafting') {
+  } else if (draft.state !== 'Setup Complete') {
 
     const message = { status: 'Draft Already Started' };
     queueMessage(uuid, message);
 
+  } else if (draft.players.some(player => player.uuid === uuid)) {
+
+    // Already in this lobby (e.g. a repeated Join): just resend the list.
+    broadcastUserlist(draft);
+
   } else {
+
+    evictStaleEntries(draft, uuid);
+
+    if (draft.players.length >= draft.player_count) {
+      const message = { status: 'Lobby Full' };
+      queueMessage(uuid, message);
+      return;
+    }
 
     users[uuid].draftSelection = false;
     users[uuid].token = data.token;
-    drafts[data.token].players =
-      drafts[data.token].players.concat(users[uuid]);
-    broadcastUserlist(drafts[data.token]);
+    draft.players = draft.players.concat(users[uuid]);
+    broadcastUserlist(draft);
 
   }
 };
@@ -129,6 +165,9 @@ export function rejoinDraft(data, uuid) {
 
   const draft = drafts[data.token];
   if (!draft) return;
+
+  // Frees the seat if this same tab still holds it on a dead connection.
+  evictStaleEntries(draft, uuid);
 
   // Only hand back a seat that matches the token and is free. Anyone else
   // would join the draft without a seat, which breaks the draft loop.

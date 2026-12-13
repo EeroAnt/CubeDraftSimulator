@@ -60,6 +60,11 @@ export async function handleMessage(message, uuid) {
   );
   const data = JSON.parse(decryptedMessage);
 
+  // Identifies the browser tab across reconnects; see evictStaleEntries.
+  if (data.clientId && users[uuid]) {
+    users[uuid].clientId = data.clientId;
+  }
+
   // console.log("Message from: " + uuid);
   // console.log(data.type);
   switch (data.type) {
@@ -90,7 +95,6 @@ export async function handleMessage(message, uuid) {
       if (data.token && drafts[data.token]) {
 
         users[uuid].username = data.username;
-        users[uuid].token = data.token;
         console.log("Login: " + data.username);
         joinLobby(data, uuid);
 

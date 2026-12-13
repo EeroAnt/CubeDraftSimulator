@@ -1,8 +1,12 @@
 import { checkIfRoundIsDone } from "./Utils.js";
 import {
   broadcastDraftStatus,
+  broadcastUserlist,
 } from "./Broadcasts.js";
 import { drafts, intervalIDs } from "./State.js";
+
+// How often an open lobby resends its player list (see checkDraftStatus).
+export const LOBBY_REFRESH_MS = 20_000;
 
 export function checkDraftStatus(draft) {
   const nonNPCPlayers = draft.players.filter(player => !player.isNPC);
@@ -39,6 +43,12 @@ export function checkDraftStatus(draft) {
     console.log(`Deleting lobby ${draft.token}`);
     delete drafts[draft.token];
     clearInterval(intervalIDs[draft.token]);
+  } else if (draft.state === 'Setup Complete' &&
+    Date.now() - (draft.lastUserlistAt || 0) >= LOBBY_REFRESH_MS) {
+    // Players can wait in a lobby for a long time with nothing happening.
+    // Resending the list keeps their connections busy and puts right a
+    // list that missed an update.
+    broadcastUserlist(draft);
   } else if (nonNPCPlayers.length == 0) {
     clearNPCIntervals(draft);
     clearInterval(intervalIDs[draft.token]);

@@ -92,7 +92,7 @@ Central dispatcher that decrypts incoming messages and routes them to appropriat
 **Message Flow:**
 1. Receive raw WebSocket message (an encrypted base64 string)
 2. Decrypt using XOR cipher with shared key (`MY_ENCRYPTION`)
-3. Parse JSON and extract message type
+3. Parse JSON and extract message type. If the message has a `clientId` (the frontend adds its per-tab id to every message), store it on the user object
 4. Route to handler based on type
 5. Handler queues response via `queueMessage()`
 
@@ -105,7 +105,7 @@ Central dispatcher that decrypts incoming messages and routes them to appropriat
 | `Create Lobby` | `createLobby()` | Initializes new draft via Flask API |
 | `Get Lobbies` | `broadcastLobbies()` | Marks user as browsing lobbies |
 | `Join Lobby` | `joinLobby()` | Adds user to existing draft |
-| `Rejoin Lobby` | `joinLobby()` | Reconnects with username restoration |
+| `Rejoin Lobby` | `joinLobby()` | Reconnects with username restoration; replaces a stale entry with the same `clientId` |
 | `Start Draft` | `startDraft()` | Begins draft, assigns seats |
 | `Pick` | `handlePick()` | Processes card selection (optionally with tags) |
 | `Tag` | `tagCards()` + `sendCards()` | Adds tags to cards in the player's pool |
@@ -114,7 +114,7 @@ Central dispatcher that decrypts incoming messages and routes them to appropriat
 | `Set Commander` | `setCommander()` | Moves card to commander zone |
 | `Remove Commander` | `removeCommander()` | Returns commander to main/side |
 | `Move Cards` | `moveCards()` | Transfers cards between zones |
-| `Rejoin Draft` | `rejoinDraft()` | Reconnects to in-progress draft |
+| `Rejoin Draft` | `rejoinDraft()` | Reconnects to in-progress draft; takes the seat back from a stale connection with the same `clientId` |
 | `Draft Data Decision` | `sendDraftData()` | Submits results to database |
 | `Get Seat Token` | — | Returns player's seat token |
 | `Add NPC` | `addNPC()` | Adds AI drafter to lobby |
@@ -128,6 +128,11 @@ Central dispatcher that decrypts incoming messages and routes them to appropriat
 - If the draft allows NPC-only play (`allow_npc_only`) and is drafting, an NPC takes over the seat (`replaceSeatWithNPC`); otherwise the seat is cleared (`seat.player = ""`) so the player can rejoin with their seat token
 - Broadcasts updated player list
 - Deletes user and connection from state (the message queue and retry state are left in place)
+
+**Heartbeat (`StartServer.js`):**
+- Every 30 s (`HEARTBEAT_INTERVAL_MS`, or `heartbeatMs` passed to `startServer`) the server pings every client; browsers answer pings automatically
+- A connection that has not answered the previous ping is terminated, which runs `handleClose`. So a connection that died without a close frame (e.g. dropped by the network while idle) leaves its lobby or seat within about a minute instead of staying as a ghost player
+- The pings also keep quiet connections from looking idle to the network
 
 ---
 
@@ -172,7 +177,7 @@ Pushes state updates to connected players.
 
 | Function | Trigger | Recipients | Content |
 |----------|---------|------------|---------|
-| `broadcastUserlist` | Player joins/leaves | All connected players in draft | `type: "Playerlist"`, UUID → username map, `hasNPC` flag |
+| `broadcastUserlist` | Player joins/leaves, and at least every 20 s in an open lobby (see `checkDraftStatus`) | All connected players in draft | `type: "Playerlist"`, UUID → username map, `hasNPC` flag. Sets `draft.lastUserlistAt` |
 | `broadcastLobbies` | 2-second interval | Users browsing lobbies | `type: "Drafts"`: token, player count and max players of every draft in `Setup Complete` (other drafts appear as `null`) |
 | `broadcastDraftStatus` | State transitions | All human players in draft | Status type (`"Start Draft"`, `"Post Draft"`, `"End Draft"`) |
 | `broadcastDraftState` | 500ms interval during draft | All human players in draft | `type: "DraftState"`: player's state (see `extractDraftState`) and queues |
@@ -212,7 +217,9 @@ Handles the setup phase from lobby creation through draft start.
    - Starts 5-second status check interval
 
 **`joinLobby(data, uuid)`**
-- Validates: draft exists, not full, not in `drafting` state
+- Validates: draft exists and is still in `Setup Complete` (otherwise `Draft Already Started`)
+- If the user is already in the lobby, just resends the player list
+- Removes stale entries of the same browser tab (`evictStaleEntries`, below), then checks that the lobby is not full
 - Adds user to draft's player list
 - Clears user's lobby browsing flag
 - Broadcasts updated player list
@@ -226,7 +233,13 @@ Handles the setup phase from lobby creation through draft start.
 6. Links seat references to user objects and sets `seat.number`, empty `commanders` and `playerTags`
 7. Runs `checkDraftStatus` once, clears setup interval, starts 500ms interval that runs `checkDraftStatus` and `broadcastDraftState`
 
+**`evictStaleEntries(draft, uuid)`**
+- A reloaded or reconnected tab comes back on a new connection (new uuid) with the same `clientId`. If the server hasn't noticed that the old connection died, the old entry is still in the draft
+- Removes every other human player with the same `clientId` from the draft, frees their seat if they hold it, detaches them (`token = ""`, no seat) so their `handleClose` doesn't touch the draft, and closes their connection with code `4000` ("Replaced by a newer connection"). The frontend does not reconnect after code 4000
+- Does nothing for clients that send no `clientId`
+
 **`rejoinDraft(data, uuid)`**
+- Runs `evictStaleEntries` first, so a seat still held by the same tab's dead connection is free again
 - Looks for the seat whose token matches `data.seat` and that is empty (`seat.player === ""`)
 - If there is none (wrong token, or someone holds the seat), replies `{ status: 'No Draft' }` and does not add the user to the draft
 - Otherwise links the seat to the user and adds the user to the draft's player list
@@ -361,6 +374,7 @@ Called every 5 seconds while in the lobby and every 500ms during an active draft
 | Drafting + no human players + NPC-only not allowed | Mark as `disconnected`, clear intervals |
 | State is `done` | Clear intervals, broadcast "End Draft" (nothing in the code sets `done` at the moment) |
 | Setup Complete + no humans | Delete lobby |
+| Setup Complete + player list last sent 20 s ago or more (`LOBBY_REFRESH_MS`) | Resend the player list. Keeps waiting players' connections busy and corrects a list that missed an update |
 | Any other state with no humans | Clear intervals |
 
 **`goToNextRound(draft)`**
