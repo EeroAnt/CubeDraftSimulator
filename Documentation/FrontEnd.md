@@ -72,6 +72,7 @@ src/
 │   ├── Encryption.js     # XOR cipher for WebSocket messages
 │   ├── sendMessage.jsx   # Encrypted message sending
 │   ├── Reconnect.jsx     # Session restoration logic
+│   ├── ClientId.js       # Per-tab id sent with every message
 │   ├── DraftSetup.jsx    # Draft creation message
 │   ├── GetSeatToken.jsx  # Seat token request
 │   ├── Packs.jsx         # Unused legacy endpoint
@@ -192,9 +193,16 @@ Uses `react-use-websocket` library for WebSocket management:
 const connection = useWebSocket(import.meta.env.VITE_REACT_APP_WS_URL, {
   share: true,
   onOpen: () => reconnect(...),
+  shouldReconnect: (e) => e.code !== 4000,
+  reconnectAttempts: 50,
+  reconnectInterval: (attempt) => Math.min(1000 * 2 ** attempt, 10000),
   onMessage: (e) => decrypt → parse → queue → process
 })
 ```
+
+A dropped connection is reopened automatically (1 s, 2 s, 4 s ... up to 10 s between attempts), and `onOpen` then rejoins the lobby or seat from the URL, just like a page reload. The exception is close code `4000`: the server sends it when the same tab (or a duplicate of it) has connected again, so reconnecting would only push the other connection out.
+
+`connectionStatus` (`"open"`, `"reconnecting"` or `"replaced"`) drives a banner at the top of `App.jsx` once the first connection has been made.
 
 **Message Flow:**
 1. Receive encrypted base64 message
@@ -210,7 +218,7 @@ Incoming messages are JSON `{"message": "<encrypted base64>"}`; outgoing message
 
 **Reconnection Logic:**
 On WebSocket open, `reconnect()` determines session state from URL params:
-- Has username + token + seatToken → Rejoin active draft
+- Has username + token + seatToken → Rejoin active draft. The mode switches to Draft, except from Post Draft or Waiting: there it stays until the server answers, so a player in deckbuilding doesn't see the draft view flash up
 - Has username + token → Rejoin lobby
 - Has username → Login with existing name
 - Nothing → New connection
@@ -233,7 +241,7 @@ The `useEffect` on `decryptedMessage` routes responses by mode and message type.
 **Any mode:**
 - `ackToken` present → Send `Ack`
 - `status: "No Draft"` → Alert and go to Home
-- `type: "Deckbuilding"` → Go to Waiting (rejoining a draft in the deckbuilding phase)
+- `type: "Deckbuilding"` → Go to Waiting (rejoining a draft in the deckbuilding phase), unless already in Post Draft (a reconnect from the deckbuilder)
 
 **Home Mode:**
 - `drafts` array → Updates available drafts (Join view; `null` entries and empty lobbies are filtered out)
@@ -249,7 +257,7 @@ The `useEffect` on `decryptedMessage` routes responses by mode and message type.
 - `players` object → Update player list, check for NPCs
 - `Exported Draft` → Download the draft as `draft-export.json`
 - `Start Draft` → Transition to Draft
-- `Lobby Full` / `Draft Already Started` / any other non-OK status → Show error state
+- `Lobby Full` / `Draft Already Started` / any other non-OK status → Show error state (`LobbyFull`, `DraftStarted` or `LobbyFailed`)
 
 **Draft Mode:**
 - `DraftState` → Update pack, queues, deck zones, round, seat token, partner rules, tags
@@ -306,15 +314,19 @@ XOR cipher matching the backend implementation for message obfuscation.
 
 ### sendMessage.jsx
 
-Wrapper for sending encrypted messages:
+Wrapper for sending encrypted messages. Every message gets the tab's `clientId`:
 
 ```javascript
 export function sendMessage(connection, message) {
-  const parsed = JSON.stringify(message)
+  const parsed = JSON.stringify({ ...message, clientId: getClientId() })
   const encryptedMessage = encrypt(parsed, key)
   connection.sendMessage(encryptedMessage)
 }
 ```
+
+### ClientId.js
+
+`getClientId()` returns a random id for the browser tab, kept in `sessionStorage` so it survives a reload. The server uses it to recognise a reconnecting player and replace their old, dead connection instead of listing them twice (see `evictStaleEntries` in [Backend.md](Backend.md)). Note that the browser's "Duplicate tab" copies `sessionStorage`, so a duplicated tab has the same id and takes over from the original.
 
 ### Reconnect.jsx
 

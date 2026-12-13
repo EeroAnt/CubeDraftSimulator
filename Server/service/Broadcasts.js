@@ -14,6 +14,7 @@ const BROADCAST_INTERVAL_MS = 10_000;
 
 
 export const broadcastUserlist = (draft) => {
+  draft.lastUserlistAt = Date.now();
   Object.values(draft.players).forEach(player => {
 	const result = draft.players.reduce((acc, player) => {
 		acc.players[player.uuid] = player.username;

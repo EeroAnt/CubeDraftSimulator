@@ -7,15 +7,22 @@ import { encrypt, decrypt } from '../../service/encryption.js';
 const DEFAULT_TIMEOUT = 8000;
 
 export class TestClient {
-  constructor(url) {
+  // clientId: sent with every message, like the frontend's per-tab id.
+  // autoPong: false makes the client ignore the server's pings, so to the
+  // server it looks like a connection that died without closing.
+  constructor(url, { clientId, autoPong = true } = {}) {
     this.url = url;
+    this.clientId = clientId;
+    this.autoPong = autoPong;
     this.inbox = [];
     this.waiters = [];
     this.autoAck = true;
   }
 
   async connect() {
-    this.ws = new WebSocket(this.url);
+    this.ws = new WebSocket(this.url, { autoPong: this.autoPong });
+    this.closed = new Promise(resolve =>
+      this.ws.once('close', code => resolve(code)));
     this.ws.on('message', raw => this.#onMessage(raw));
     await new Promise((resolve, reject) => {
       this.ws.once('open', resolve);
@@ -41,8 +48,10 @@ export class TestClient {
   }
 
   send(message) {
+    const full = this.clientId ? { ...message, clientId: this.clientId }
+      : message;
     const encrypted = encrypt(
-      JSON.stringify(message),
+      JSON.stringify(full),
       process.env.MY_ENCRYPTION
     );
     this.ws.send(encrypted);

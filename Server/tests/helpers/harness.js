@@ -13,10 +13,13 @@ let tokenCounter = 0;
 export const uniqueToken = (prefix = 'T') =>
   `${prefix}${Date.now().toString(36)}${tokenCounter++}`;
 
-export async function startHarness(flaskOptions = {}) {
+// serverOptions go to startServer (e.g. a short heartbeatMs).
+export async function startHarness(flaskOptions = {}, serverOptions = {}) {
   const flask = await startFakeFlask(flaskOptions);
   process.env.FLASK_URL = flask.url;
-  const server = await startServer({ port: 0, host: '127.0.0.1' });
+  const server = await startServer({
+    port: 0, host: '127.0.0.1', ...serverOptions
+  });
   const clients = [];
 
   const harness = {
@@ -24,8 +27,9 @@ export async function startHarness(flaskOptions = {}) {
     server,
     drafts,
 
-    async client(username) {
-      const client = new TestClient(`ws://127.0.0.1:${server.port}`);
+    // options go to TestClient (clientId, autoPong).
+    async client(username, options = {}) {
+      const client = new TestClient(`ws://127.0.0.1:${server.port}`, options);
       await client.connect();
       clients.push(client);
       if (username) {

@@ -3,3 +3,11 @@ body {
   font-family: 'Courier New', Courier, monospace;
   color: #050300;
 }
+
+.connectionBanner {
+  background-color: #b33a3a;
+  color: #ffffff;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-weight: bold;
+}

@@ -1,6 +1,6 @@
 
 import { sendMessage } from '../../Services'
-import { LobbyFailed, LobbySuccess, DraftStarted } from '../'
+import { LobbyFailed, LobbyFull, LobbySuccess, DraftStarted } from '../'
 import styles from './Lobby.module.css'
 
 
@@ -27,7 +27,7 @@ export const Lobby = ({ connection, numberOfPlayers, owner, token, playersInLobb
           connection={connection}
           hasNPC={hasNPC}
        />)}
-      {lobbyMode == "LobbyFull" && (<LobbyFailed setMode={setMode} />)}
+      {lobbyMode == "LobbyFull" && (<LobbyFull setMode={setMode} />)}
       {lobbyMode == "DraftStarted" && (<DraftStarted setMode={setMode}/>)}
       {lobbyMode == "LobbyFailed" && (<LobbyFailed setMode={setMode} />)}
       </div>

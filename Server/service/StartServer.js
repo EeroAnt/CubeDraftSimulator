@@ -11,9 +11,19 @@ import { v4 as uuidv4 } from 'uuid';
 import { broadcastLobbies } from './Broadcasts.js';
 import { processMessageQueue } from './Messaging.js';
 
+// How often the server pings every client. A client that has not answered
+// the previous ping by the next one is treated as gone and its connection is
+// terminated, which runs handleClose. The pings also keep otherwise quiet
+// connections (e.g. a host waiting in a lobby) from being dropped as idle.
+export const HEARTBEAT_INTERVAL_MS = 30_000;
+
 // Starts the HTTP + WebSocket server. Resolves once it is listening, with
 // the port it got (pass port 0 to get a free one) and a close function.
-export function startServer({ port = 3001, host = '0.0.0.0' } = {}) {
+export function startServer({
+  port = 3001,
+  host = '0.0.0.0',
+  heartbeatMs = HEARTBEAT_INTERVAL_MS
+} = {}) {
   const server = http.createServer();
   const wsServer = new WebSocketServer({ server: server });
 
@@ -29,6 +39,8 @@ export function startServer({ port = 3001, host = '0.0.0.0' } = {}) {
       token: ""
     };
 
+    connection.isAlive = true;
+    connection.on("pong", () => { connection.isAlive = true; });
     connection.on("message", message => handleMessage(message, uuid));
     connection.on("close", () => handleClose(uuid));
   });
@@ -44,8 +56,22 @@ export function startServer({ port = 3001, host = '0.0.0.0' } = {}) {
   intervalIDs['Lobby Broadcasts'] = setInterval(() =>
     broadcastLobbies(), 2000);
 
+  // Without this a connection that died silently (the network dropped it
+  // without a close frame) stays in its lobby or seat as a ghost player.
+  intervalIDs['Heartbeat'] = setInterval(() => {
+    wsServer.clients.forEach(client => {
+      if (client.isAlive === false) {
+        client.terminate();
+        return;
+      }
+      client.isAlive = false;
+      client.ping();
+    });
+  }, heartbeatMs);
+
   const close = () => new Promise((resolve) => {
     clearInterval(intervalIDs['Lobby Broadcasts']);
+    clearInterval(intervalIDs['Heartbeat']);
     wsServer.clients.forEach(client => client.terminate());
     wsServer.close(() => server.close(() => resolve()));
   });
