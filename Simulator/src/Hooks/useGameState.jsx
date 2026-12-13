@@ -115,7 +115,9 @@ export const useGameState = () => {
       setMode("Home")
       return
     }
-    if (decryptedMessage.type === "Deckbuilding") {
+    if (decryptedMessage.type === "Deckbuilding" && mode !== "Post Draft") {
+      // Already on the deckbuilding screen (a reconnect): stay there, the
+      // cards follow in a Picked Cards message.
       setMode("Waiting")
     }
     switch (mode) {
@@ -260,7 +262,9 @@ export const useGameState = () => {
     setCommanders(data.commanders)
     setPlayerTags(data.playerTags)
     const newLastClicked = [...data.main, ...data.side, ...data.commanders].find(card => card.id === lastClicked.id)
-    setLastClicked(newLastClicked)
+    // {} means "nothing clicked": after a reload nothing has been, and
+    // SideBar can't render undefined.
+    setLastClicked(newLastClicked || {})
   }
 
   function sanitizeJsonString(str) {
@@ -290,7 +294,12 @@ export const useGameState = () => {
       setLastCloseCode(null)
       const { message, newMode } = await reconnect(username, token, seatToken, setUsername, setToken, setSeatToken)
       sendMessage(connection, message)
-      if (mode !== newMode) {
+      // A seat token sends us to Draft, but a player who is already past
+      // the draft (or loading it after a reload) stays put until the server
+      // says where they are, so the draft view doesn't flash up.
+      const pastDraft = newMode === "Draft" &&
+        (mode === "Post Draft" || mode === "Waiting")
+      if (mode !== newMode && !pastDraft) {
         setMode(newMode)
       }
     },

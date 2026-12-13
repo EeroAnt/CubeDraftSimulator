@@ -218,7 +218,7 @@ Incoming messages are JSON `{"message": "<encrypted base64>"}`; outgoing message
 
 **Reconnection Logic:**
 On WebSocket open, `reconnect()` determines session state from URL params:
-- Has username + token + seatToken → Rejoin active draft
+- Has username + token + seatToken → Rejoin active draft. The mode switches to Draft, except from Post Draft or Waiting: there it stays until the server answers, so a player in deckbuilding doesn't see the draft view flash up
 - Has username + token → Rejoin lobby
 - Has username → Login with existing name
 - Nothing → New connection
@@ -241,7 +241,7 @@ The `useEffect` on `decryptedMessage` routes responses by mode and message type.
 **Any mode:**
 - `ackToken` present → Send `Ack`
 - `status: "No Draft"` → Alert and go to Home
-- `type: "Deckbuilding"` → Go to Waiting (rejoining a draft in the deckbuilding phase)
+- `type: "Deckbuilding"` → Go to Waiting (rejoining a draft in the deckbuilding phase), unless already in Post Draft (a reconnect from the deckbuilder)
 
 **Home Mode:**
 - `drafts` array → Updates available drafts (Join view; `null` entries and empty lobbies are filtered out)
