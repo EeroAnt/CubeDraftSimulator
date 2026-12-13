@@ -6,27 +6,27 @@ import { operateTools } from "./Tools.js";
 
 export const pickCardWithLLM = async (pickData) => {
   
-  const systemMessage = loadPrompt("pick_a_card.md")
+  const systemMessage = loadPrompt("pick_a_card.md");
   const input = [
     {
       role: "system",
       content: systemMessage
     }
-  ]
+  ];
   input.push(
     {
       role: "system",
       content: JSON.stringify(pickData)
     }
-  )
-  const response = await callLLM(input, "pick")
+  );
+  const response = await callLLM(input, "pick");
   const data = {
     card: response.card_id,
     reasoning: response.reasoning,
   };
   if (response.tags) data.tags = response.tags;
   // Parse response to extract card ID and reasoning
-  return data
+  return data;
 };
 
 export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule) => {
@@ -44,7 +44,9 @@ export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule) => {
     call_number++;
     
     const state = getNPCState(npcUUID);
-    const analysisData = parseAnalysisDataFromSeat(seat, state.latestReasoning, partnerRule);
+    const analysisData = parseAnalysisDataFromSeat(
+      seat, state.latestReasoning, partnerRule
+    );
     
     const input = [
       { role: "system", content: systemMessage },
@@ -55,10 +57,10 @@ export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule) => {
       input.push({
         role: "system",
         content: `There are ${state.packsRemaining} rounds of packs of 15 left after this pack has finished.`
-      })
+      });
     }
     if (state.reassess_game_plans) {
-      input.push({ role: "system", content: "reassess_game_plans: true"})
+      input.push({ role: "system", content: "reassess_game_plans: true"});
     }
 
     if (state.hasCardsToPickFrom) {
@@ -74,7 +76,7 @@ export const analyzePoolWithLLM = async (seat, npcUUID, partnerRule) => {
           role: "system",
           content: JSON.stringify(badCalls)
         }
-      )
+      );
     }
 
     response = await callLLM(input, "analyze");

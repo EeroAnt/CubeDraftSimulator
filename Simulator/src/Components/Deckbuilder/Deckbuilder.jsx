@@ -59,7 +59,6 @@ export const DeckBuilder = ({
   setCurveOfMain,
   curveOfDisplayed,
   setCurveOfDisplayed,
-  maxManaValue,
   setMaxManaValue,
   showDeckbuilder,
   colorFilterPos,
@@ -168,7 +167,10 @@ export const DeckBuilder = ({
 
 
 useEffect(() => {
-  setMaxManaValue(Math.max(...main.concat(side).concat(commanders).map(obj => obj.mana_value)));
+  // Use the new value here: the maxManaValue prop still holds the previous
+  // render's value, so the curves came out a column short.
+  const newMaxManaValue = Math.max(...main.concat(side).concat(commanders).map(obj => obj.mana_value));
+  setMaxManaValue(newMaxManaValue);
   let temp = showMain ? main.concat(commanders) : side
   if (typeFilter[0] === "Tag") {
     temp = temp.filter(card => card.tags && card.tags.includes(typeFilter[1]));
@@ -187,11 +189,12 @@ useEffect(() => {
   }
     setCardsToDisplay(temp)
     const mainWithoutLands = main.filter(card => !card.types.includes("Land"))
-    setCurveOfMain(Array.from({ length: maxManaValue + 1 }, (_, index) => mainWithoutLands.concat(commanders).filter(card => card.mana_value === index).length));
+    setCurveOfMain(Array.from({ length: newMaxManaValue + 1 }, (_, index) => mainWithoutLands.concat(commanders).filter(card => card.mana_value === index).length));
     const cardsToDisplayWithoutLands = temp.filter(card => !card.types.includes("Land"))
-    setCurveOfDisplayed(Array.from({ length: maxManaValue + 1 }, (_, index) => cardsToDisplayWithoutLands.filter(card => showMain ? (main.includes(card)) : (side.includes(card))).filter(card => card.mana_value === index).length))
+    setCurveOfDisplayed(Array.from({ length: newMaxManaValue + 1 }, (_, index) => cardsToDisplayWithoutLands.filter(card => showMain ? (main.includes(card)) : (side.includes(card))).filter(card => card.mana_value === index).length))
 
-  }, [main, side, commanders, typeFilter, showDeckbuilder, colorFilterPos, colorFilterNeg, showMain])
+  }, [main, side, commanders, typeFilter, showDeckbuilder, colorFilterPos, colorFilterNeg, showMain,
+    setMaxManaValue, setCardsToDisplay, setCurveOfMain, setCurveOfDisplayed])
 
   return (
     <>

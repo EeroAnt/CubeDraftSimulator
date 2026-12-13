@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { startHarness, autoPick } from '../helpers/harness.js';
-import { hasPack } from '../helpers/testClient.js';
 
 let h;
 beforeAll(async () => { h = await startHarness({ packSize: 3 }); });

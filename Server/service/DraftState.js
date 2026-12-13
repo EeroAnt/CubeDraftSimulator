@@ -36,7 +36,7 @@ export const extractQueues = (draft) => {
 export const handleCanalDredger = (draft, uuid) => {
   // Find the seat of the player who picked the last card
   const seatEntry = Object.entries(draft.table).find(
-    ([_, seat]) => seat.player === uuid
+    ([, seat]) => seat.player === uuid
   );
 
   if (!seatEntry) {
@@ -44,7 +44,7 @@ export const handleCanalDredger = (draft, uuid) => {
     return;
   }
 
-  const [seatKey, seat] = seatEntry;
+  const [, seat] = seatEntry;
 
   // Mark this seat's token as the canalDredger
   draft.canalDredger = seat.token;

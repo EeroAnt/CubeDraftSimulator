@@ -32,7 +32,7 @@ export function getClient() {
       endpoint: process.env.ENDPOINT_SWISS,
       apiKey: process.env.KEY_SWISS
     },
-  ]
+  ];
   const cfg = CLIENTS[clientIndex];
 
   // move to next for next call

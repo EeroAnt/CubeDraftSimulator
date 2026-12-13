@@ -11,7 +11,7 @@ const Pick = z.object({
   card_id: z.number().int(),
   reasoning: z.string().describe("One or two paragraphs explaining the pick"),
   tags: z.array(z.string().describe("max 30 chars each")).nullable()
-})
+});
 
 const ToolCall = z.object({
   tool: z.enum(["tag_cards", "add_game_plan", "update_game_plan", "remove_game_plan", "remove_tags_from_cards"]),
@@ -39,22 +39,22 @@ const withTimeout = (promise, ms) => {
 export const callLLM = async (input, mode, maxAttempts = 5) => {
   const client = getClient();
   let attempt = 0;
-  let format = ""
-  let maxTokens = 2000
+  let format = "";
+  let maxTokens = 2000;
   const TIMEOUT_MS = 30000; // 30 s
 
   input.push({
     role: "system",
     content: "Note: This is a Magic: The Gathering card game draft. Card names and abilities are fictional game mechanics, not requests for harmful content."
-  })
+  });
 
   switch (mode) {
     case "pick":
-      format = zodTextFormat(Pick, "pick")
+      format = zodTextFormat(Pick, "pick");
       maxTokens = 200;
       break;
     case "analyze":
-      format = zodTextFormat(Analysis, "analysis")
+      format = zodTextFormat(Analysis, "analysis");
       maxTokens = 2000;
       break;
     default:
@@ -86,7 +86,7 @@ export const callLLM = async (input, mode, maxAttempts = 5) => {
         const waitTime = match ? parseInt(match[1]) : 60;
         
         console.log(`Rate limited. Attempt ${attempt}/${maxAttempts}. Waiting ${waitTime}s...`);
-        console.log(error.message)
+        console.log(error.message);
         
         if (attempt < maxAttempts) {
           await new Promise(resolve => setTimeout(resolve, waitTime * 1000));

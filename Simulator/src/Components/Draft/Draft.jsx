@@ -57,6 +57,8 @@ export const Draft = ({
     if (!seatToken) {
       getSeatToken(connection)
     }
+    // Only once, when the draft view opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -74,7 +76,7 @@ export const Draft = ({
     setCurveOfMain(newCurveOfMain)
     setCurveOfDisplayed(newCurveOfMain);
 
-  }, [main, side, commanders])
+  }, [main, side, commanders, setMaxManaValue, setCurveOfMain, setCurveOfDisplayed])
 
 
   const selectCards = (card) => {

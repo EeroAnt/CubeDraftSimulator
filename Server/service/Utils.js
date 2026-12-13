@@ -84,7 +84,8 @@ const buildGamePlanStats = (seat) => {
     // Count by relevant tag (include zeros)
     const tagStats = {};
     for (const tag of (plan.relevant_tags || [])) {
-      tagStats[tag] = fittingCards.filter(card => card.tags?.includes(tag)).length;
+      tagStats[tag] = fittingCards
+        .filter(card => card.tags?.includes(tag)).length;
     }
 
     gamePlans[key] = {
@@ -108,7 +109,9 @@ const buildCommanderIntel = (seat, partnerRule) => {
 
   const plans = seat.game_plans || {};
   const planKeys = new Set(Object.keys(plans));
-  const committed = new Set(Object.values(plans).flatMap(p => p.commanders || []));
+  const committed = new Set(
+    Object.values(plans).flatMap(p => p.commanders || [])
+  );
   const singleLeaders = new Set(
     Object.values(plans).filter(p => (p.commanders || []).length === 1)
                         .map(p => p.commanders[0])
@@ -126,7 +129,9 @@ const buildCommanderIntel = (seat, partnerRule) => {
   const legal_partner_pairings = [];
   for (let i = 0; i < legends.length; i++) {
     for (let j = i + 1; j < legends.length; j++) {
-      const res = checkCommanderLegality([legends[i].id, legends[j].id], seat, partnerRule);
+      const res = checkCommanderLegality(
+        [legends[i].id, legends[j].id], seat, partnerRule
+      );
       if (!res.valid) continue;
       const key = [...res.commanders].sort().join(' + ');
       const upgrades = res.commanders.filter(n => singleLeaders.has(n));
@@ -164,7 +169,7 @@ export const parsePickDataFromSeat = (seat) => {
   const gamePlans = buildGamePlanStats(seat);
   if (gamePlans) data.game_plans = gamePlans;
 
-  if (seat.analysis_summary) data.analysis_summary = seat.analysis_summary
+  if (seat.analysis_summary) data.analysis_summary = seat.analysis_summary;
   
   return data;
 };
@@ -176,7 +181,7 @@ export const parseAnalysisDataFromSeat = (seat, reasoning, partnerRule) => {
   
   if (reasoning) data.latestReasoning = reasoning;
   if (seat.tags?.length) data.available_tags = seat.tags;
-  if (seat.past_game_plans) data.past_game_plans = seat.past_game_plans
+  if (seat.past_game_plans) data.past_game_plans = seat.past_game_plans;
   
   const gamePlans = buildGamePlanStats(seat);
   if (gamePlans) data.game_plans = gamePlans;
@@ -198,7 +203,7 @@ export const parseWriteUpDataFromSeat = (seat) => {
   const gamePlans = buildGamePlanStats(seat);
   if (gamePlans) data.game_plans = gamePlans;
 
-  if (seat.past_game_plans) data.past_game_plans = seat.past_game_plans
+  if (seat.past_game_plans) data.past_game_plans = seat.past_game_plans;
 
   return data;
 };
