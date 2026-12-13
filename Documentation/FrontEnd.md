@@ -454,4 +454,4 @@ For detailed documentation of each view's components and interactions, see:
 - Wizard images provide visual feedback during wait states
 - Canal Dredger handling is threaded throughout Draft components
 - Color identity computation follows MTG Commander rules
-- There are no automated tests for the frontend yet; `npm run lint` and `npm run build` are the available checks
+- There are no automated tests for the frontend yet; `npm run lint` and `npm run build` are the available checks. CI runs the lint on every pull request

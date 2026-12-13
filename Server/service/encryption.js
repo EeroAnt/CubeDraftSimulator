@@ -1,4 +1,4 @@
-import { TextEncoder, TextDecoder } from 'util';
+import { TextEncoder } from 'util';
 
 export function encrypt(text, key) {
   const encoder = new TextEncoder();

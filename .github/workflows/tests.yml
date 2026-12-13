@@ -1,9 +1,10 @@
-# Runs the Flask and game server integration tests on every pull request (into
-# any branch, so PRs into main and release both run them) and by hand. There is
+# Runs the Flask and game server integration tests, and ESLint for the server
+# and the frontend, on every pull request (into any branch, so PRs into main
+# and release both run them) and by hand. There is
 # no push trigger: main and release only change through pull requests, and
 # branch protection requires branches to be up to date, so a merge commit has
-# already been tested. The two jobs are required checks on main (branch
-# protection), so a PR can only merge when both pass.
+# already been tested. The jobs are meant to be required checks on main (branch
+# protection), so a PR can only merge when all of them pass.
 #
 # No secrets are used. The Flask tests run against a throwaway Postgres service
 # container built from schema.sql with made-up seed data; the server tests use
@@ -79,3 +80,26 @@ jobs:
           cache-dependency-path: Server/package-lock.json
       - run: npm ci
       - run: npm test
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            Server/package-lock.json
+            Simulator/package-lock.json
+      # Both fail on any warning (--max-warnings 0 in their lint scripts).
+      - name: Server lint
+        working-directory: Server
+        run: npm ci && npm run lint
+      - name: Frontend lint
+        # Run even if the server lint failed, so one run shows both.
+        if: ${{ !cancelled() }}
+        working-directory: Simulator
+        run: npm ci && npm run lint

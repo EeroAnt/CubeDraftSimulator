@@ -1,12 +1,12 @@
 export const operateTools = (tool_calls, seat, partnerRule) => {
-  const badCalls = []
+  const badCalls = [];
   for (const call of tool_calls) {
     console.log(`${seat.player} calls \x1b[36m${call.tool}\x1b[0m-tool`);
     switch (call.tool) {
 
       case "tag_cards":
         if (!call.card_ids || !call.tag) {
-          badCalls.push({ call, reason: "missing params" } )
+          badCalls.push({ call, reason: "missing params" } );
           console.warn("tag_card missing parameters");
           continue;
         }
@@ -15,7 +15,7 @@ export const operateTools = (tool_calls, seat, partnerRule) => {
 
       case "add_game_plan":
         if (!call.commander_ids || !call.relevant_tags || !call.game_plan) {
-          badCalls.push({ call, reason: "missing params" } )
+          badCalls.push({ call, reason: "missing params" } );
           console.warn("add_game_plan missing parameters");
           continue;
         }
@@ -23,8 +23,13 @@ export const operateTools = (tool_calls, seat, partnerRule) => {
           badCalls.push({ call, reason: "max 3 game plans, remove one first" });
           continue;
         }
-        const addResult = addGamePlan(call.commander_ids, call.relevant_tags, call.game_plan, seat, partnerRule);
-        if (!addResult.success) badCalls.push({ call, reason: addResult.reason });
+        const addResult = addGamePlan(
+          call.commander_ids, call.relevant_tags, call.game_plan, seat,
+          partnerRule
+        );
+        if (!addResult.success) {
+          badCalls.push({ call, reason: addResult.reason });
+        }
         break;
 
       case "update_game_plan":
@@ -33,7 +38,9 @@ export const operateTools = (tool_calls, seat, partnerRule) => {
           console.warn("update_game_plan missing parameters");
           continue;
         }
-        const updateResult = updateGamePlan(call.game_plan_key, call.relevant_tags, call.game_plan, seat);
+        const updateResult = updateGamePlan(
+          call.game_plan_key, call.relevant_tags, call.game_plan, seat
+        );
         if (!updateResult.success) {
           badCalls.push({ call, reason: updateResult.reason });
         }
@@ -60,11 +67,11 @@ export const operateTools = (tool_calls, seat, partnerRule) => {
         removeTagsFromCards(call.card_ids, seat);
         break;
       default:
-        badCalls.push({ call, reason: "unknown tool" } )
+        badCalls.push({ call, reason: "unknown tool" } );
     }
   }
-  return badCalls
-}
+  return badCalls;
+};
 
 const tagCards = (card_ids, tag, seat) => {
 
@@ -80,8 +87,12 @@ const tagCards = (card_ids, tag, seat) => {
   }
 };
 
-const addGamePlan = (commander_ids, relevant_tags, description, seat, partnerRule) => {
-  const legalityResult = checkCommanderLegality(commander_ids, seat, partnerRule);
+const addGamePlan = (
+  commander_ids, relevant_tags, description, seat, partnerRule
+) => {
+  const legalityResult = checkCommanderLegality(
+    commander_ids, seat, partnerRule
+  );
 
   if (!legalityResult.valid) {
     const label = legalityResult.commanders
@@ -111,7 +122,9 @@ export const checkCommanderLegality = (card_ids, seat, partnerRule) => {
     return { valid: false, reason: "Must provide 1 or 2 card IDs" };
   }
 
-  const commanders = card_ids.map(id => seat.main.find(c => c.id === id)).filter(Boolean);
+  const commanders = card_ids
+    .map(id => seat.main.find(c => c.id === id))
+    .filter(Boolean);
 
   if (commanders.length !== card_ids.length) {
     return { valid: false, reason: "One or more cards not found" };

@@ -99,6 +99,9 @@ export const useGameState = () => {
     } else if (mode === "Post Draft") {
       setSearchParams({ u: username, d: token, s: seatToken, o: owner, m: "Waiting" });
     }
+    // setSearchParams changes whenever the URL does, so listing it would
+    // rewrite the URL in an endless loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [username, token, numberOfPlayers, playersInLobby, seatToken, canalDredger, owner, mode, homeMode]);
 
   useEffect(() => {
@@ -238,6 +241,9 @@ export const useGameState = () => {
         console.warn("Unhandled message in mode", mode, ":", decryptedMessage)
         break;
     }
+    // Handle each message exactly once. Listing the state read above (mode,
+    // main, ...) would re-handle the last message whenever that changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [decryptedMessage])
 
   const messageQueue = [];

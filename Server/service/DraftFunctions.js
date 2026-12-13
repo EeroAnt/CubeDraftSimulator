@@ -129,7 +129,11 @@ export function sendCards(uuid, userSeat) {
 
 export async function tagCards(data, userSeat) {
   const { cards, tags } = data;
-  const userCards = [...(userSeat?.main || []), ...(userSeat?.side || []), ...(userSeat?.commanders || [])];
+  const userCards = [
+    ...(userSeat?.main || []),
+    ...(userSeat?.side || []),
+    ...(userSeat?.commanders || [])
+  ];
   cards.forEach(cardId => {
       const card = userCards.find(c => c.id === cardId);
       if (card) {
@@ -142,7 +146,11 @@ export async function tagCards(data, userSeat) {
 
 export async function removeTag(data, userSeat) {
   const { card, tag } = data;
-  const userCards = [...(userSeat?.main || []), ...(userSeat?.side || []), ...(userSeat?.commanders || [])];
+  const userCards = [
+    ...(userSeat?.main || []),
+    ...(userSeat?.side || []),
+    ...(userSeat?.commanders || [])
+  ];
   const cardToUpdate = userCards.find(c => c.id === card);
   if (cardToUpdate) {
     console.log(`Removing tag ${tag} from card ${cardToUpdate.name} (ID: ${cardToUpdate.id})`);
@@ -154,7 +162,7 @@ export function exportDraft(draft, uuid) {
   const message = {
     type: "Exported Draft",
     draft: draft
-   }
+   };
 
    queueMessage(uuid, message);
 };

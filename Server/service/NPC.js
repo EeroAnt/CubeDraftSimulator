@@ -81,7 +81,7 @@ const processNPC = async (npcUUID, draft) => {
     state.isWritingUp = true;
     try {
       console.log(`${npcUUID} is writing draft recap.`);
-      saveDraftPool(seat, npcUUID)
+      saveDraftPool(seat, npcUUID);
       await createWriteUp(seat, npcUUID);
     } catch (error) {
       console.warn(`${npcUUID} write-up failed:`, error.message);
@@ -116,7 +116,9 @@ const processNPC = async (npcUUID, draft) => {
     state.isAnalyzing = true;
     try {
       console.log(`${npcUUID} is analysing its pool.`);
-      const context = await analyzePoolWithLLM(seat, npcUUID, draft.partner_rules);
+      const context = await analyzePoolWithLLM(
+        seat, npcUUID, draft.partner_rules
+      );
       if (context?.summary) {
         seat.analysis_summary = context.summary;
       }
@@ -133,7 +135,7 @@ const processNPC = async (npcUUID, draft) => {
 
 const NPCPick = async (draft, seat, npcUUID) => {
   console.log(`${npcUUID} is picking a card.`);
-  const state = getNPCState(npcUUID)
+  const state = getNPCState(npcUUID);
   let cardId, reasoning;
 
   if (seat.packAtHand.cards.length < 2) {
@@ -141,11 +143,13 @@ const NPCPick = async (draft, seat, npcUUID) => {
     reasoning = "Last card in the pack";
   } else {
     try {
-      const pickingData = parsePickDataFromSeat(seat)
+      const pickingData = parsePickDataFromSeat(seat);
       const pickResult = await pickCardWithLLM(pickingData);
 
       // Validate the picked card exists in the pack
-      const pickedCard = seat.packAtHand.cards.find(c => c.id === pickResult.card);
+      const pickedCard = seat.packAtHand.cards.find(
+        c => c.id === pickResult.card
+      );
       if (!pickedCard) {
         throw new Error(`LLM picked invalid card ID: ${pickResult.card}`);
       }
@@ -167,11 +171,12 @@ const NPCPick = async (draft, seat, npcUUID) => {
       }
     } catch (error) {
       console.warn('LLM pick failed, falling back to random:', error.message);
-      cardId = seat.packAtHand.cards[Math.floor(Math.random() * seat.packAtHand.cards.length)].id;
+      const cards = seat.packAtHand.cards;
+      cardId = cards[Math.floor(Math.random() * cards.length)].id;
       reasoning = "Random pick (LLM unavailable)";
     }
   }
-  state.latestReasoning = reasoning
+  state.latestReasoning = reasoning;
 
   const data = {
     card: cardId,
@@ -179,7 +184,7 @@ const NPCPick = async (draft, seat, npcUUID) => {
     isNPC: true
   };
   handlePick(data, draft, seat, npcUUID);
-}
+};
 
 export const replaceSeatWithNPC = (draft, seat) => {
   const npcName = getNPCName(draft);
