@@ -2,6 +2,7 @@ from operations.card_json_fetcher import fetch_card_json
 from operations.read_txt import read_txt_file
 from operations.extra_packs import pack_label
 from time import sleep
+import re
 
 def search_cards(cursor, query, choice):
 	choices = {
@@ -314,3 +315,28 @@ def print_draft_contents(cursor, draft_id, extra_packs=None):
             file.write(f"{draft_pool:<3} {name:<35} {label}\n")
 
     return
+
+PLAYER_POOL_QUERY = """
+    SELECT c.name
+    FROM Drafts d
+    JOIN Cards c ON d.card_id = c.id
+    WHERE d.draft_id = %s AND d.username = %s
+    ORDER BY c.name;
+"""
+
+def player_pool_filename(draft_id, username):
+    """pool_<draft_id>_<username>.txt, with characters Windows does not allow in file names replaced."""
+    safe = re.sub(r'[\\/:*?"<>|\s]', "_", username)
+    return f"pool_{draft_id}_{safe}.txt"
+
+def print_player_pool(cursor, draft_id, username):
+    """Write the card names one player drafted, one per line, for pasting into Cockatrice or similar.
+
+    Returns the names (empty if the player has no cards in the draft).
+    """
+    cursor.execute(PLAYER_POOL_QUERY, (draft_id, username))
+    names = [row[0] for row in cursor.fetchall()]
+    if names:
+        with open(player_pool_filename(draft_id, username), "w", encoding="utf-8") as file:
+            file.write("\n".join(names) + "\n")
+    return names

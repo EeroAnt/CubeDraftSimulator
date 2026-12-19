@@ -84,6 +84,9 @@ This feature is primarily intended for local maintenance and sanity-checks, espe
  - Writes the cards of a chosen draft to `draft_<draft_id>.txt`: commanders first, then the other cards ordered by `draft_pool` and name, each with the username of the player who drafted it.
  - Useful for sorting a physical cube after a draft played with the app.
 
+#### One player's pool
+Option 3 in the "Print a draft" menu asks for a draft ID, lists the players in that draft, and asks for a username (a difference in upper/lower case is forgiven). It prints the names of every card that player drafted, commanders included, one per line and sorted by name, and writes the same list to `pool_<draft_id>_<username>.txt` (UTF-8; characters Windows does not allow in file names become `_`). The list has no pools or counts, so it can be pasted straight into Cockatrice or a similar service. Tests: `Flask_server/Tests/player_pool_test.py`.
+
 #### Extra packs
 After choosing the draft, the manager asks how many extra packs to make (Enter or 0 for none), for another round or two of drafting after some games. The packs are pulled from the cube at the same time as the drafted cards.
 
