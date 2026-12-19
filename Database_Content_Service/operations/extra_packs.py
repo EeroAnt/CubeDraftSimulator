@@ -5,7 +5,8 @@ packs are made the same way the draft setup does it (Flask_server's
 create_normal_packs): structured packs are filled from each draft pool by the
 given ratios, cut down to 15 cards, and the cut cards are shuffled into more
 packs. There are no commander packs, so commanders go into the packs with the
-rest of their draft pool (normally multicolor).
+rest of their draft pool (the commanders are curated multicolor legends, so
+that is the multicolor pool).
 
 Cards already in the draft (the drafts table) and inactive cards are never used.
 """
