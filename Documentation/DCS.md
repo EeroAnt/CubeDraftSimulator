@@ -86,6 +86,16 @@ This feature is primarily intended for local maintenance and sanity-checks, espe
  - Writes the cards of a chosen draft to `draft_<draft_id>.txt`: commanders first, then the other cards ordered by `draft_pool` and name, each with the username of the player who drafted it.
  - Useful for sorting a physical cube after a draft played with the app.
 
+#### Extra packs
+After choosing the draft, the manager asks how many extra packs to make (Enter or 0 for none), for another round or two of drafting after some games. The packs are pulled from the cube at the same time as the drafted cards.
+
+ - Only active cards that are **not** in the chosen draft are used.
+ - It prints how many cards each pool has left, then asks for the same ratios as the draft setup in the app (multicolor, each color, colorless, land; defaults 3 / 2 / 3 / 2). They must add up to at least 15, and the color ratio must be at least 1.
+ - The packs are built the same way as a draft's normal packs: the manager calls the draft setup's own `create_normal_packs` (`Flask_server/src/operations/draft/packs.py`). Structured packs are filled from each pool by the ratios, cut down to 15, and the cut cards are shuffled into the remaining packs. There are no commander packs, so commanders not used in the draft go into the packs with the rest of their draft pool (normally multicolor).
+ - Before building, it runs the draft setup's size checks (`check_cube_size`) against the cards left. If a pool is too small it lists every pool that ran dry, how many cards it needs, how many are left and how many it is short by, then asks again (the previous answers are kept as defaults).
+ - The extra packs are woven into `draft_<draft_id>.txt` in the same order as the drafted cards, with `Pack 1`, `Pack 2`, ... in place of a username. Nothing is written to the database.
+ - Code: `Database_Content_Service/operations/extra_packs.py`; tests: `Flask_server/Tests/extra_packs_test.py` (they run with the Flask integration tests, against the same throwaway database).
+
 ## Notes
 - The service is modular and interactive — all actions are performed via numbered menu selections in the CLI.
 - Relies on PostgreSQL’s integrity constraints to prevent invalid state changes.

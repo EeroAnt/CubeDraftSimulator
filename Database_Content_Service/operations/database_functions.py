@@ -1,5 +1,6 @@
 from operations.card_json_fetcher import fetch_card_json
 from operations.read_txt import read_txt_file
+from operations.extra_packs import pack_label
 from time import sleep
 
 def search_cards(cursor, query, choice):
@@ -260,36 +261,56 @@ def inspect_cube_contents(cursor):
 	for ratio in commander_ratios:
 		print("{:<5} {}".format(ratio[0], ratio[1]))
 		
-def print_draft_contents(cursor, draft_id):
-    # Get commanders from this draft
-    cursor.execute("""
-        SELECT c.name, d.username
-        FROM Drafts d
-        JOIN Commanders cm ON d.card_id = cm.card_id
+DRAFT_ENTRIES_CTE = """
+    WITH entries(card_id, label) AS (
+        SELECT card_id, username FROM Drafts WHERE draft_id = %s
+        UNION ALL
+        SELECT * FROM unnest(%s::int[], %s::text[])
+    )
+"""
+
+def print_draft_contents(cursor, draft_id, extra_packs=None):
+    """Write draft_<draft_id>.txt in the order the physical cube is stored.
+
+    Each card shows who drafted it. Cards of extra packs (lists of card ids)
+    are woven into the same order and show their pack ("Pack 1", ...) instead.
+    """
+    extra_ids = []
+    extra_labels = []
+    for index, pack in enumerate(extra_packs or []):
+        for card_id in pack:
+            extra_ids.append(card_id)
+            extra_labels.append(pack_label(index))
+    params = (draft_id, extra_ids, extra_labels)
+
+    # Commanders first
+    cursor.execute(DRAFT_ENTRIES_CTE + """
+        SELECT c.name, e.label
+        FROM entries e
+        JOIN Commanders cm ON e.card_id = cm.card_id
         JOIN Cards c ON cm.card_id = c.id
-        WHERE d.draft_id = %s
         ORDER BY c.name;
-    """, (draft_id,))
+    """, params)
     commanders = cursor.fetchall()
 
     with open(f"draft_{draft_id}.txt", "w") as file:
-        for name, username in commanders:
-            file.write(f"    {name:<35} {username}\n")
+        for name, label in commanders:
+            file.write(f"    {name:<35} {label}\n")
 
-    # Get non-commander cards from this draft
-    cursor.execute("""
-        SELECT c.name, c.draft_pool, d.username
-        FROM Drafts d
-        JOIN Cards c ON d.card_id = c.id
-        WHERE d.draft_id = %s AND d.card_id NOT IN (
+    # Then the other cards
+    cursor.execute(DRAFT_ENTRIES_CTE + """
+        SELECT c.name, c.draft_pool, e.label
+        FROM entries e
+        JOIN Cards c ON e.card_id = c.id
+        WHERE e.card_id NOT IN (
             SELECT card_id FROM Commanders
         )
         ORDER BY c.draft_pool, c.name;
-    """, (draft_id,))
+    """, params)
     cards = cursor.fetchall()
 
     with open(f"draft_{draft_id}.txt", "a") as file:
-        for name, draft_pool, username in cards:
-            file.write(f"{draft_pool:<3} {name:<35} {username}\n")
+        for name, draft_pool, label in cards:
+            file.write(f"{draft_pool:<3} {name:<35} {label}\n")
 
     return
