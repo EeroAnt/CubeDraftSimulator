@@ -64,10 +64,10 @@ export const CreateDraft = ({ setMode, numberOfPlayers, setNumberOfPlayers, setO
 
   const [commanderPackIncluded, setCommanderPackIncluded] = useState(false)
   const [numOfRounds, setNumOfRounds] = useState(8)
-  const [multiRatio, setMultiRatio] = useState(3)
+  const [multiRatio, setMultiRatio] = useState(4)
   const [genericRatio, setGenericRatio] = useState(2)
-  const [colorlessRatio, setColorlessRatio] = useState(3)
-  const [landRatio, setLandRatio] = useState(2)
+  const [colorlessRatio, setColorlessRatio] = useState(4)
+  const [landRatio, setLandRatio] = useState(3)
   const [allowNpcOnly, setAllowNpcOnly] = useState(false)   // with the other useState calls
 
   const partnerRulesOptions = {

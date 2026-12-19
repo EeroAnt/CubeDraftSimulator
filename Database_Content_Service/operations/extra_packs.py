@@ -25,10 +25,10 @@ from src.operations.draft.packs import create_normal_packs  # noqa: E402
 PACK_SIZE = 15
 
 DEFAULT_RATIOS = {
-    "multi_ratio": 3,
+    "multi_ratio": 4,
     "generic_ratio": 2,
-    "colorless_ratio": 3,
-    "land_ratio": 2,
+    "colorless_ratio": 4,
+    "land_ratio": 3,
 }
 
 RATIO_LABELS = {
